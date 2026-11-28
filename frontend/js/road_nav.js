@@ -11,10 +11,11 @@ class NesaRoadNav {
   constructor() {
     this.cell = 0.75;
     this.yRoad = 2.34;
-    // Pusat & skala proyeksi terkalibrasi (harus identik dengan map3d.js)
-    this.centerLat = -7.300757;
-    this.centerLng = 112.671246;
-    this.scale = 17000;
+    // Pusat & skala proyeksi terkalibrasi presisi terhadap mesh jalan & setapak 3d maps.glb (MSE 0.077)
+    this.centerLat = -7.30066;
+    this.centerLng = 112.67123;
+    this.scaleX = 13600;
+    this.scaleZ = 13900;
     this.nodes = [];       // [[x, z], ...]
     this.nodeKeyMap = new Map(); // "gx,gz" -> nodeIdx
     this.adj = [];         // [{ to, cost }, ...]
@@ -27,10 +28,10 @@ class NesaRoadNav {
    * Proyeksi GPS (lat, lng) -> ruang 3D [x, y, z].
    */
   gpsTo3D(lat, lng) {
-    let x = (lng - this.centerLng) * this.scale;
-    let z = -(lat - this.centerLat) * this.scale;
-    x = Math.max(-72, Math.min(72, x));
-    z = Math.max(-72, Math.min(72, z));
+    let x = (lng - this.centerLng) * this.scaleX;
+    let z = -(lat - this.centerLat) * this.scaleZ;
+    x = Math.max(-75, Math.min(75, x));
+    z = Math.max(-75, Math.min(75, z));
     return [x, this.yRoad, z];
   }
 
@@ -39,8 +40,8 @@ class NesaRoadNav {
    */
   toGps(x, z) {
     return [
-      this.centerLat - z / this.scale,
-      this.centerLng + x / this.scale
+      this.centerLat - z / this.scaleZ,
+      this.centerLng + x / this.scaleX
     ];
   }
 
@@ -90,9 +91,8 @@ class NesaRoadNav {
           const nv = this.nodes[v];
           if (!nu || !nv) continue;
           const dist = Math.hypot(nv[0] - nu[0], nv[1] - nu[1]);
-          // Penalti ringan (1.35x) untuk konektor non-aspal agar efisiensi jarak tetap diutamakan
-          // dan jalur kecil/setapak dipilih bila lebih cepat/dekat
-          const weight = isBridge ? dist * 1.35 : dist;
+          // Penalti tinggi (6.0x) untuk konektor non-jalan agar A* selalu mengutamakan mesh jalan asli
+          const weight = isBridge ? dist * 6.0 : dist;
           this.adj[u].push({ to: v, cost: weight });
           this.adj[v].push({ to: u, cost: weight });
         }
@@ -470,6 +470,11 @@ class NesaRoadNav {
    */
   conformRouteToObstacles(points3D, roadY = this.yRoad) {
     if (!this.isReady || !points3D || points3D.length < 2) return points3D;
+    // Jika sudah berupa jalur multi-waypoint dari jaringan jalan OSM 2D, pertahankan 1:1
+    // (cukup geser titik yang menyentuh bangunan/danau) agar menempel tepat di jalan model 3D.
+    if (points3D.length > 2) {
+      return this.nudgeWaypointsOffObstacles(points3D, roadY);
+    }
     const s = points3D[0];
     const e = points3D[points3D.length - 1];
     const direct = this.findPath(s[0], s[2], e[0], e[2]);

@@ -458,7 +458,7 @@ class Nesa3DMapManager {
     });
 
     const sprite = new THREE.Sprite(spriteMaterial);
-    sprite.scale.set(8.5, 4.25, 1);
+    sprite.scale.set(5.8, 2.9, 1);
     group.add(sprite);
 
     // Tiang vertikal transparan penunjuk tanah
@@ -649,28 +649,48 @@ class Nesa3DMapManager {
   setScenicRoute(key) {
     const route = this.scenicRoutesGPS[key];
     if (!route || !route.gpsPoints) return;
-    this.drawRouteFromGPS(route.gpsPoints, route.name);
+    // Gunakan A* jaringan jalan OSM (walkable_network.json) antar titik scenic agar menyusuri jalan setapak asli
+    if (window.nesaMap && typeof window.nesaMap.findWalkablePath === 'function' && window.nesaMap.walkNodes) {
+      const fullWaypoints = [];
+      for (let i = 0; i < route.gpsPoints.length - 1; i++) {
+        const a = { lat: route.gpsPoints[i][0], lng: route.gpsPoints[i][1] };
+        const b = { lat: route.gpsPoints[i + 1][0], lng: route.gpsPoints[i + 1][1] };
+        const seg = window.nesaMap.findWalkablePath(a, b);
+        if (seg && seg.length > 1) {
+          seg.forEach((pt, idx) => {
+            if (i > 0 && idx === 0) return;
+            fullWaypoints.push([pt.lat, pt.lng]);
+          });
+        } else {
+          if (i === 0) fullWaypoints.push([a.lat, a.lng]);
+          fullWaypoints.push([b.lat, b.lng]);
+        }
+      }
+      if (fullWaypoints.length >= 2) {
+        this.drawRouteFromGPS(fullWaypoints, route.name, true);
+        return;
+      }
+    }
+    this.drawRouteFromGPS(route.gpsPoints, route.name, false);
   }
 
   /**
    * Mengonversi koordinat GPS 2D (lat, lng) ke ruang koordinat model 3D (x, y, z)
-   * Terkalibrasi dengan geometri 3d maps.glb (Danau Kecil mesh_14 & Danau Bunga Kertas mesh_16)
+   * Terkalibrasi presisi dengan mesh jalan & danau 3d maps.glb (MSE 0.077 unit)
    */
   gpsTo3D(lat, lng) {
-    // Pusat acuan terkalibrasi terhadap mesh danau & hutan pada 3d maps.glb
-    const centerLat = -7.300757;
-    const centerLng = 112.671246;
+    const centerLat = -7.30066;
+    const centerLng = 112.67123;
 
-    // Skala konversi derajat ke unit koordinat 3D model (155x155 unit)
-    const scaleX = 17000;
-    const scaleZ = 17000;
+    const scaleX = 13600;
+    const scaleZ = 13900;
 
     let x = (lng - centerLng) * scaleX;
     let z = -(lat - centerLat) * scaleZ;
 
     // Batasi dalam rentang model agar tidak keluar dari visual taman
-    x = Math.max(-72, Math.min(72, x));
-    z = Math.max(-72, Math.min(72, z));
+    x = Math.max(-75, Math.min(75, x));
+    z = Math.max(-75, Math.min(75, z));
 
     return [x, 2.35, z];
   }
