@@ -64,6 +64,7 @@ class ValidateCodeRequest(BaseModel):
     code: str = Field(..., min_length=4, max_length=10)
     user_lat: Optional[float] = None
     user_lng: Optional[float] = None
+    visitor_id: Optional[int] = None
 
 
 class ValidateCodeResponse(BaseModel):

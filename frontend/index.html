@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
   <!-- Custom CSS Design System (Anti-Bertumpuk & Safari Natural) -->
-  <link rel="stylesheet" href="css/style.css?v=2.4.6">
+  <link rel="stylesheet" href="css/style.css?v=2.4.7">
 
   <!-- 3D Digital Twin Map Styles -->
   <link rel="stylesheet" href="css/map3d.css?v=1.0.4">
@@ -198,19 +198,31 @@
             </div>
           </div>
         </div>
-      </header>
 
-      <!-- Floating Navigation Route Banner (Muncul otomatis saat Nesa memandu rute) -->
-      <div id="free-nav-active-card" class="free-nav-active-card">
-        <div class="nav-active-content">
-          <div class="nav-active-badge-row">
-            <span class="nav-active-badge">🧭 Navigasi Aktif</span>
-            <span id="free-nav-dest-distance" class="nav-dist-text">~120 m (2 mnt)</span>
+        <!-- Floating Navigation Route Banner (Muncul otomatis saat Nesa memandu rute) -->
+        <div id="free-nav-active-card" class="free-nav-active-card">
+          <div class="nav-active-content">
+            <div class="nav-active-badge-row">
+              <span class="nav-active-badge">🧭 Navigasi Aktif</span>
+              <span id="free-nav-dest-distance" class="nav-dist-text">~120 m (2 mnt)</span>
+            </div>
+            <h4 id="free-nav-dest-name" class="nav-dest-title">Nama Destinasi</h4>
           </div>
-          <h4 id="free-nav-dest-name" class="nav-dest-title">Nama Destinasi</h4>
+          <button id="btn-cancel-free-nav" class="btn-cancel-nav" title="Tutup Rute Navigasi">✕</button>
         </div>
-        <button id="btn-cancel-free-nav" class="btn-cancel-nav" title="Tutup Rute Navigasi">✕</button>
-      </div>
+
+        <!-- Pill Widget Kondisi Realtime Hutan UNESA (Klik untuk buka detail) -->
+        <div class="free-env-floating-row">
+          <button id="btn-free-env-pill" class="free-env-pill" type="button" title="Lihat Kondisi Realtime Hutan UNESA">
+            <span class="env-live-dot"></span>
+            <span id="env-pill-icon" class="env-pill-icon">🌤️</span>
+            <span id="env-pill-temp" class="env-pill-temp">--°C</span>
+            <span class="env-pill-sep">•</span>
+            <span id="env-pill-hum" class="env-pill-sub">💧 --%</span>
+            <span id="env-pill-aqi" class="env-pill-aqi-badge">AQI --</span>
+          </button>
+        </div>
+      </header>
 
       <!-- Bottom Navigation Bar (Fixed di Bawah: Tab Peta | Tab AI Guide) -->
       <nav class="bottom-nav-bar">
@@ -249,6 +261,94 @@
         <div class="drawer-input-row">
           <input type="text" id="drawer-user-input" class="drawer-text-input" placeholder="Tanya Nesa (contoh: cari musholla)..." />
           <button id="btn-drawer-send" class="drawer-btn-send">Kirim</button>
+        </div>
+      </div>
+
+      <!-- Backdrop & Panel Detail Kondisi Realtime Hutan UNESA -->
+      <div id="free-env-backdrop" class="free-env-backdrop"></div>
+      <div id="drawer-free-env" class="free-env-bottom-sheet" aria-hidden="true">
+        <div class="drawer-drag-pill"></div>
+        <div class="free-env-sheet-header">
+          <div class="free-env-title-group">
+            <div class="free-env-title-row">
+              <span>🌿</span>
+              <h4>Kondisi Realtime Hutan</h4>
+            </div>
+            <span id="env-detail-updated" class="free-env-updated-meta">● Memuat data lokasi...</span>
+          </div>
+          <div class="free-env-header-actions">
+            <button id="btn-refresh-free-env" class="btn-env-icon" type="button" title="Perbarui Data">🔄</button>
+            <button id="btn-close-free-env" class="btn-close-drawer" type="button" title="Tutup Panel">✕</button>
+          </div>
+        </div>
+
+        <div class="free-env-sheet-body">
+          <!-- Hero Card: Suhu Utama, Kondisi Cuaca, Feels Like & Tajuk Pohon -->
+          <div class="env-hero-card">
+            <div class="env-hero-top">
+              <div class="env-hero-temp-wrap">
+                <span id="env-hero-icon" class="env-hero-icon">🌤️</span>
+                <div>
+                  <div id="env-hero-temp" class="env-hero-temp">--°C</div>
+                  <div id="env-hero-weather" class="env-hero-weather">Memuat cuaca...</div>
+                </div>
+              </div>
+              <span id="env-hero-comfort" class="env-comfort-pill">Nyaman</span>
+            </div>
+            <div class="env-hero-subrow">
+              <span id="env-hero-feels">Terasa --°C</span>
+              <span>•</span>
+              <span id="env-hero-canopy">🌲 Di Bawah Pohon ~--°C</span>
+            </div>
+          </div>
+
+          <!-- Grid 2x2: Kelembapan & Hujan, Angin, Indeks UV, Kualitas Udara -->
+          <div class="env-metrics-grid">
+            <div class="env-metric-card">
+              <div class="env-metric-label">💧 Kelembapan & Hujan</div>
+              <div id="env-metric-humidity" class="env-metric-value">--%</div>
+              <div id="env-metric-rain" class="env-metric-sub">Peluang hujan --%</div>
+            </div>
+
+            <div class="env-metric-card">
+              <div class="env-metric-label">🌬️ Kecepatan Angin</div>
+              <div id="env-metric-wind" class="env-metric-value">-- km/j</div>
+              <div id="env-metric-wind-dir" class="env-metric-sub">Arah -</div>
+            </div>
+
+            <div class="env-metric-card">
+              <div class="env-metric-label">☀️ Indeks UV</div>
+              <div class="env-metric-val-row">
+                <span id="env-metric-uv" class="env-metric-value">--</span>
+                <span id="env-metric-uv-badge" class="env-status-chip tone-good">-</span>
+              </div>
+              <div id="env-metric-cloud" class="env-metric-sub">Tutupan awan --%</div>
+            </div>
+
+            <div class="env-metric-card">
+              <div class="env-metric-label">🍃 Kualitas Udara</div>
+              <div class="env-metric-val-row">
+                <span id="env-metric-aqi" class="env-metric-value">AQI --</span>
+                <span id="env-metric-aqi-badge" class="env-status-chip tone-good">Baik</span>
+              </div>
+              <div id="env-metric-pm25" class="env-metric-sub">PM2.5: -- µg/m³</div>
+            </div>
+          </div>
+
+          <!-- Rekomendasi Aktivitas dari Nesa + Tombol Suara -->
+          <div class="env-nesa-advice-card">
+            <div class="env-advice-header">
+              <span>🦌 Saran Eksplorasi Nesa</span>
+              <button id="btn-speak-free-env" class="btn-env-speak" type="button">🔊 Dengarkan</button>
+            </div>
+            <p id="env-nesa-advice-text" class="env-advice-text">
+              Menyiapkan rekomendasi aktivitas berdasarkan cuaca terkini di Hutan UNESA...
+            </p>
+          </div>
+
+          <div id="env-source-footer" class="env-source-footer">
+            Sumber: Open-Meteo • BMKG Lidah Wetan
+          </div>
         </div>
       </div>
     </section>
@@ -474,8 +574,8 @@
   <script src="js/road_nav.js?v=2.2.0"></script>
   <script src="js/map.js?v=2.4.9"></script>
   <script src="js/map3d.js?v=1.0.5"></script>
-  <script src="js/auth.js?v=1.2.0"></script>
-  <script src="js/app.js?v=2.5.3"></script>
+  <script src="js/auth.js?v=1.3.0"></script>
+  <script src="js/app.js?v=2.5.6"></script>
 
 </body>
 </html>

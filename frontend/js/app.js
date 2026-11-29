@@ -364,6 +364,15 @@ class NesaApp {
     if (nameInput && this.userName) {
       nameInput.value = this.userName;
     }
+
+    // Sinkronkan riwayat pos dari Supabase saat pertama kali dibuka & setiap kali tab kembali aktif dari web pos
+    this.syncChallengeProgressFromServer();
+    window.addEventListener('focus', () => this.syncChallengeProgressFromServer());
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible') {
+        this.syncChallengeProgressFromServer();
+      }
+    });
   }
 
   setAvatarState(state) {
@@ -413,6 +422,10 @@ class NesaApp {
     // Pindahkan container avatar ke slot layar jika mode full
     attachAvatarToScreen(screenId);
 
+    if (screenId !== 'screen-free-mode') {
+      this.closeEnvironmentPanel();
+    }
+
     // Tangani inisialisasi dan isolasi peta per layar
     if (screenId === 'screen-greeting' || screenId === 'screen-landing') {
       setTimeout(() => {
@@ -422,6 +435,15 @@ class NesaApp {
       this.activeMapMode = 'free';
       if (window.nesaMap) {
         window.nesaMap.clearJoggingTrack();
+      }
+      // Muat data cuaca & udara realtime Hutan UNESA
+      this.fetchRealtimeEnvironment(false);
+      if (!this._envIntervalId) {
+        this._envIntervalId = setInterval(() => {
+          if (this.currentScreen === 'screen-free-mode') {
+            this.fetchRealtimeEnvironment(false);
+          }
+        }, 180000);
       }
       // Pastikan tampilan 3D berhenti jika screen meninggalkan free mode sebelumnya
       if (window.nesa3DMap && this.currentMapView !== '2d') {
@@ -451,7 +473,10 @@ class NesaApp {
       this.renderChallengeCards();
       if (this.challengeState.isInIntro) {
         this.showChallengeIntro();
+      } else {
+        this.restoreChallengeMainUI();
       }
+      this.syncChallengeProgressFromServer();
     } else if (screenId === 'screen-jogging-mode') {
       this.activeMapMode = 'jogging';
       if (window.nesaMap) {
@@ -670,8 +695,24 @@ class NesaApp {
 
     if (btnMiniAvatar) btnMiniAvatar.addEventListener('click', () => this.openDrawer());
     if (navTabFreeGuide) navTabFreeGuide.addEventListener('click', () => this.openDrawer());
-    if (navTabFreeMap) navTabFreeMap.addEventListener('click', () => this.closeDrawer());
+    if (navTabFreeMap) navTabFreeMap.addEventListener('click', () => {
+      this.closeDrawer();
+      this.closeEnvironmentPanel();
+    });
     if (btnCloseDrawer) btnCloseDrawer.addEventListener('click', () => this.closeDrawer());
+
+    // Widget & Panel Kondisi Realtime Hutan UNESA (Mode Eksplorasi)
+    const btnFreeEnvPill = document.getElementById('btn-free-env-pill');
+    const btnCloseFreeEnv = document.getElementById('btn-close-free-env');
+    const freeEnvBackdrop = document.getElementById('free-env-backdrop');
+    const btnRefreshFreeEnv = document.getElementById('btn-refresh-free-env');
+    const btnSpeakFreeEnv = document.getElementById('btn-speak-free-env');
+
+    if (btnFreeEnvPill) btnFreeEnvPill.addEventListener('click', () => this.openEnvironmentPanel());
+    if (btnCloseFreeEnv) btnCloseFreeEnv.addEventListener('click', () => this.closeEnvironmentPanel());
+    if (freeEnvBackdrop) freeEnvBackdrop.addEventListener('click', () => this.closeEnvironmentPanel());
+    if (btnRefreshFreeEnv) btnRefreshFreeEnv.addEventListener('click', () => this.fetchRealtimeEnvironment(true));
+    if (btnSpeakFreeEnv) btnSpeakFreeEnv.addEventListener('click', () => this.speakEnvironmentSummary());
 
     // Interaksi klik avatar PiP (Video Call Style)
     const pipContainer = document.getElementById('nesa-pip-container');
@@ -973,16 +1014,22 @@ class NesaApp {
         `;
         container.appendChild(card);
       } else {
-        // State 3: Pos TERKUNCI (Muted Grey)
+        // State 3: Pos Lainnya (Bisa diklik langsung untuk pindah ke pos ini)
         const card = document.createElement('div');
         card.className = 'pos-card-locked';
+        card.style.cursor = 'pointer';
+        card.title = `Klik untuk memilih ${pos.name}`;
         card.innerHTML = `
           <div>
             <div class="pos-locked-title">${pos.name}</div>
             <div style="font-size:11.5px; color:#788079;">${pos.title}</div>
           </div>
-          <span style="font-size:14px;">🔒</span>
+          <span style="font-size:12px; font-weight:700; color:var(--color-primary);">Pilih →</span>
         `;
+        card.addEventListener('click', () => {
+          this._hasSelectedPosInSession = true;
+          this.showChallengePosCard(pos.index);
+        });
         container.appendChild(card);
       }
     });
@@ -1054,6 +1101,96 @@ class NesaApp {
   }
 
   /**
+   * Reset status progress pos di UI (dipanggil saat logout)
+   */
+  resetChallengeProgressUI() {
+    this.challengeState.isInIntro = true;
+    this.challengeState.activePosIndex = 1;
+    this._hasSelectedPosInSession = false;
+    this.challengeState.positions.forEach(p => { p.completed = false; });
+    this.renderChallengeCards();
+  }
+
+  /**
+   * Kembalikan tampilan utama Mode Berpetualang (Progress Bar + Kartu Misi/Peta + Bottom Nav + Avatar PiP)
+   * saat keluar dari subview Intro.
+   */
+  restoreChallengeMainUI() {
+    this.challengeState.isInIntro = false;
+    const introSubview   = document.getElementById('challenge-intro-subview');
+    const progressBanner = document.querySelector('#screen-challenge-mode .challenge-progress-banner');
+    const cardsContainer = document.getElementById('challenge-cards-container');
+    const mapContainer   = document.getElementById('challenge-map-subview');
+    const bottomNav      = document.querySelector('#screen-challenge-mode .bottom-nav-bar');
+    const navTabMisi     = document.getElementById('nav-tab-challenge-misi');
+    const navTabMap      = document.getElementById('nav-tab-challenge-map');
+
+    if (introSubview)   introSubview.style.display   = 'none';
+    if (progressBanner) progressBanner.style.display = '';
+    if (bottomNav)      bottomNav.style.display      = '';
+
+    const isMapVisible = mapContainer && mapContainer.classList.contains('is-visible');
+    if (!isMapVisible) {
+      if (cardsContainer) cardsContainer.style.display = 'flex';
+      if (navTabMisi) navTabMisi.classList.add('is-active');
+      if (navTabMap) navTabMap.classList.remove('is-active');
+    }
+
+    if (this.currentScreen === 'screen-challenge-mode') {
+      const modal = document.getElementById('challenge-start-modal');
+      if (!modal || !modal.classList.contains('is-open')) {
+        this.setAvatarState('pip');
+      }
+    }
+  }
+
+  /**
+   * Ambil riwayat pos yang sudah selesai (completed) dari Supabase pusat
+   * sehingga progress tidak hilang saat refresh/login ulang & otomatis update saat kembali dari web pos.
+   */
+  async syncChallengeProgressFromServer() {
+    const visitorId = (window.nesaAuth && window.nesaAuth.visitorId) || Number(localStorage.getItem('nesamate_visitor_id'));
+    if (!visitorId) return;
+
+    try {
+      const res = await fetch(`${API_BASE_URL}/visitors/${visitorId}/progress`);
+      if (!res.ok) return;
+      const data = await res.json();
+      const completedSet = new Set(Array.isArray(data.completed_posts) ? data.completed_posts.map(Number) : []);
+      const checkedInSet = new Set(Array.isArray(data.checked_in_posts) ? data.checked_in_posts.map(Number) : []);
+
+      let newlyCompleted = false;
+      this.challengeState.positions.forEach(pos => {
+        const wasDone = pos.completed;
+        pos.completed = completedSet.has(pos.index);
+        if (!wasDone && pos.completed) newlyCompleted = true;
+      });
+
+      if (completedSet.size > 0 || checkedInSet.size > 0) {
+        if (!this._hasSelectedPosInSession && data.last_post_id) {
+          this.challengeState.activePosIndex = Number(data.last_post_id);
+        }
+        this.restoreChallengeMainUI();
+      }
+
+      if (this.challengeState.positions.find(p => p.index === this.challengeState.activePosIndex)?.completed) {
+        const nextPos = this.challengeState.positions.find(p => !p.completed);
+        if (nextPos) {
+          this.challengeState.activePosIndex = nextPos.index;
+        }
+      }
+
+      this.renderChallengeCards();
+      if (newlyCompleted && this.currentScreen === 'screen-challenge-mode') {
+        const doneCount = completedSet.size;
+        this.showToast(`🎉 Progress disinkronkan (${doneCount}/6 Pos Selesai)!`);
+      }
+    } catch (err) {
+      // Abaikan jika sedang offline
+    }
+  }
+
+  /**
    * Validasi kata kunci pos dari input pengguna
    */
   async submitPasscode(posId) {
@@ -1074,13 +1211,15 @@ class NesaApp {
 
     // Validasi via Backend API jika online
     try {
+      const visitorId = (window.nesaAuth && window.nesaAuth.visitorId) || Number(localStorage.getItem('nesamate_visitor_id')) || null;
       const vRes = await fetch(`${API_BASE_URL}/challenge/validate`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           session_id: this.sessionId || 'local-session',
           post_id: pos.index,
-          code: entered
+          code: entered,
+          visitor_id: visitorId
         })
       });
 
@@ -1229,13 +1368,14 @@ class NesaApp {
         <div class="pos-btn-info">
           <div class="pos-btn-name-row">
             <span class="pos-btn-name">${pos.name}</span>
-            ${pos.index === 1 ? '<span class="badge-rekomendasi">Disarankan</span>' : ''}
+            ${pos.completed ? '<span class="badge-rekomendasi" style="background:#1E3B2F;color:#FAF7F0;">✓ Selesai</span>' : (pos.index === 1 ? '<span class="badge-rekomendasi">Disarankan</span>' : '')}
           </div>
           <div class="pos-btn-sub">${pos.title} • ${hint}</div>
         </div>
       `;
 
       btn.addEventListener('click', () => {
+        this._hasSelectedPosInSession = true;
         this.selectStartingPos(pos.index);
       });
 
@@ -1404,6 +1544,7 @@ class NesaApp {
   }
 
   openDrawer() {
+    this.closeEnvironmentPanel();
     this.setAvatarState('pip');
     const drawerAiGuide = document.getElementById('drawer-ai-guide');
     const pipContainer = document.getElementById('nesa-pip-container');
@@ -1413,6 +1554,158 @@ class NesaApp {
     if (pipContainer) pipContainer.classList.add('is-drawer-open');
     if (navTabFreeGuide) navTabFreeGuide.classList.add('is-active');
     if (navTabFreeMap) navTabFreeMap.classList.remove('is-active');
+  }
+
+  openEnvironmentPanel() {
+    this.closeDrawer();
+    const sheet = document.getElementById('drawer-free-env');
+    const backdrop = document.getElementById('free-env-backdrop');
+    if (sheet) {
+      sheet.classList.add('is-open');
+      sheet.setAttribute('aria-hidden', 'false');
+    }
+    if (backdrop) backdrop.classList.add('is-open');
+    if (!this.latestEnvData) {
+      this.fetchRealtimeEnvironment(false);
+    }
+  }
+
+  closeEnvironmentPanel() {
+    const sheet = document.getElementById('drawer-free-env');
+    const backdrop = document.getElementById('free-env-backdrop');
+    if (sheet) {
+      sheet.classList.remove('is-open');
+      sheet.setAttribute('aria-hidden', 'true');
+    }
+    if (backdrop) backdrop.classList.remove('is-open');
+  }
+
+  async fetchRealtimeEnvironment(forceRefresh = false) {
+    const refreshBtn = document.getElementById('btn-refresh-free-env');
+    if (forceRefresh && refreshBtn) {
+      refreshBtn.classList.add('is-spinning');
+    }
+
+    try {
+      const qs = forceRefresh ? '?refresh=true' : '';
+      const res = await fetch(`${API_BASE_URL}/environment/realtime${qs}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      this.latestEnvData = data;
+      this.renderRealtimeEnvironment(data);
+      if (forceRefresh) {
+        this.showToast('🌿 Data kondisi Hutan UNESA diperbarui');
+      }
+    } catch (err) {
+      console.warn('[NesaMate Env] Gagal memuat kondisi realtime:', err);
+      if (forceRefresh) {
+        this.showToast('⚠️ Gagal memperbarui kondisi cuaca');
+      }
+    } finally {
+      if (refreshBtn) {
+        setTimeout(() => refreshBtn.classList.remove('is-spinning'), 350);
+      }
+    }
+  }
+
+  renderRealtimeEnvironment(data) {
+    if (!data) return;
+
+    const icon = data.weather?.icon || '🌤️';
+    const weatherLabel = data.weather?.label || 'Cerah Berawan';
+    const tempVal = typeof data.temperature?.current_c === 'number' ? Math.round(data.temperature.current_c * 10) / 10 : '--';
+    const feelsVal = typeof data.temperature?.feels_like_c === 'number' ? Math.round(data.temperature.feels_like_c) : '--';
+    const canopyVal = typeof data.temperature?.canopy_estimate_c === 'number' ? Math.round(data.temperature.canopy_estimate_c * 10) / 10 : '--';
+    const humVal = data.humidity_pct ?? '--';
+    const rainProb = data.precipitation?.probability_pct ?? '--';
+    const rainMm = data.precipitation?.rain_mm ?? 0;
+    const windSpeed = data.wind?.speed_kmh ?? '--';
+    const windDir = data.wind?.direction_label || '-';
+    const uvIndex = data.uv?.index ?? '--';
+    const uvLevel = data.uv?.level || '-';
+    const uvTone = data.uv?.tone || 'good';
+    const cloudPct = data.weather?.cloud_cover_pct ?? '--';
+    const aqiVal = data.air_quality?.us_aqi ?? '--';
+    const pm25Val = data.air_quality?.pm2_5 ?? '--';
+    const aqiLabel = data.air_quality?.label || 'Baik';
+    const aqiTone = data.air_quality?.tone || 'good';
+
+    // 1. Update Pill Melayang di Peta
+    const pillIcon = document.getElementById('env-pill-icon');
+    const pillTemp = document.getElementById('env-pill-temp');
+    const pillHum = document.getElementById('env-pill-hum');
+    const pillAqi = document.getElementById('env-pill-aqi');
+
+    if (pillIcon) pillIcon.textContent = icon;
+    if (pillTemp) pillTemp.textContent = `${tempVal}°C`;
+    if (pillHum) pillHum.textContent = `💧 ${humVal}%`;
+    if (pillAqi) {
+      pillAqi.textContent = `AQI ${aqiVal}`;
+      pillAqi.className = `env-pill-aqi-badge tone-${aqiTone}`;
+    }
+
+    // 2. Update Detail Panel
+    const setTxt = (id, txt) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = txt;
+    };
+
+    const liveStatus = data.is_fallback ? '○ Mode Offline' : '● Live';
+    setTxt('env-detail-updated', `${liveStatus} • Diperbarui ${data.updated_at || 'baru saja'}`);
+    setTxt('env-hero-icon', icon);
+    setTxt('env-hero-temp', `${tempVal}°C`);
+    setTxt('env-hero-weather', weatherLabel);
+    setTxt('env-hero-comfort', data.comfort_badge || 'Nyaman');
+    setTxt('env-hero-feels', `Terasa ${feelsVal}°C`);
+    setTxt('env-hero-canopy', `🌲 Di Bawah Pohon ~${canopyVal}°C`);
+
+    setTxt('env-metric-humidity', `${humVal}%`);
+    setTxt(
+      'env-metric-rain',
+      rainMm > 0
+        ? `Curah ${rainMm} mm • Peluang ${rainProb}%`
+        : `Peluang hujan ${rainProb}%`
+    );
+
+    setTxt('env-metric-wind', `${windSpeed} km/j`);
+    setTxt('env-metric-wind-dir', `Arah ${windDir}`);
+
+    setTxt('env-metric-uv', `${uvIndex}`);
+    const uvBadge = document.getElementById('env-metric-uv-badge');
+    if (uvBadge) {
+      uvBadge.textContent = uvLevel;
+      uvBadge.className = `env-status-chip tone-${uvTone}`;
+    }
+    setTxt('env-metric-cloud', `Tutupan awan ${cloudPct}%`);
+
+    setTxt('env-metric-aqi', `AQI ${aqiVal}`);
+    const aqiBadge = document.getElementById('env-metric-aqi-badge');
+    if (aqiBadge) {
+      aqiBadge.textContent = aqiLabel;
+      aqiBadge.className = `env-status-chip tone-${aqiTone}`;
+    }
+    setTxt('env-metric-pm25', `PM2.5: ${pm25Val} µg/m³`);
+
+    setTxt('env-nesa-advice-text', data.nesa_advice || '');
+    setTxt('env-source-footer', `Sumber: ${data.source || 'Open-Meteo • BMKG Lidah Wetan'}`);
+  }
+
+  speakEnvironmentSummary() {
+    const d = this.latestEnvData;
+    if (!d) {
+      this.showToast('Data kondisi masih dimuat...');
+      return;
+    }
+    const temp = Math.round(d.temperature?.current_c ?? 30);
+    const feels = Math.round(d.temperature?.feels_like_c ?? temp);
+    const hum = d.humidity_pct ?? 70;
+    const weather = d.weather?.label || 'cerah berawan';
+    const aqi = d.air_quality?.us_aqi ?? 45;
+    const aqiLabel = d.air_quality?.label || 'baik';
+    const advice = d.nesa_advice || '';
+
+    const msg = `Laporan kondisi terkini di Hutan UNESA: cuaca ${weather}, suhu udara ${temp} derajat Celcius dan terasa seperti ${feels} derajat, dengan kelembapan ${hum} persen. Kualitas udara berada di angka AQI ${aqi}, kategori ${aqiLabel}. ${advice}`;
+    nesaVoice.speak(msg);
   }
 
   closeDrawer() {

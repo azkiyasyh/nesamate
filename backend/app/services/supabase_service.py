@@ -323,24 +323,67 @@ class SupabaseService:
                 return u
         return None
 
-    def create_auth_user(self, email: str, password: str, nickname: str) -> Dict[str, Any]:
+    def create_auth_user(
+        self,
+        email: str,
+        password: str,
+        nickname: str,
+        visitor_id: Optional[int] = None,
+    ) -> Dict[str, Any]:
         if not self.is_configured():
             raise RuntimeError("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diset.")
         clean_email = (email or "").strip().lower()
         clean_nick = (nickname or "").strip()
+        meta: Dict[str, Any] = {"nickname": clean_nick, "full_name": clean_nick}
+        if visitor_id is not None:
+            meta["visitor_id"] = int(visitor_id)
         resp = self._client.post(
             f"{self.url}/auth/v1/admin/users",
             json={
                 "email": clean_email,
                 "password": password,
                 "email_confirm": True,
-                "user_metadata": {"nickname": clean_nick, "full_name": clean_nick},
+                "user_metadata": meta,
             },
             headers=self._headers(),
         )
         if resp.status_code >= 400:
             raise RuntimeError(f"Gagal mendaftar akun ({resp.status_code}): {resp.text}")
         return resp.json()
+
+    def update_auth_user_metadata(self, user_id: str, metadata: Dict[str, Any]) -> Dict[str, Any]:
+        if not self.is_configured():
+            raise RuntimeError("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diset.")
+        resp = self._client.put(
+            f"{self.url}/auth/v1/admin/users/{user_id}",
+            json={"user_metadata": metadata},
+            headers=self._headers(),
+        )
+        if resp.status_code >= 400:
+            raise RuntimeError(f"Gagal memperbarui metadata user ({resp.status_code}): {resp.text}")
+        return resp.json()
+
+    def get_visitor_progress(self, visitor_id: int) -> Dict[str, Any]:
+        vid = int(visitor_id)
+        checkins = self._request(
+            "GET",
+            "checkins",
+            params={"visitor_id": f"eq.{vid}", "select": "post_id", "order": "id.desc"},
+        ) or []
+        events = self._request(
+            "GET",
+            "pos_events",
+            params={"visitor_id": f"eq.{vid}", "event_type": "eq.completed", "select": "post_id"},
+        ) or []
+        checked_in_posts = sorted({int(r["post_id"]) for r in checkins if r.get("post_id") is not None})
+        completed_posts = sorted({int(r["post_id"]) for r in events if r.get("post_id") is not None})
+        last_post_id = int(checkins[0]["post_id"]) if checkins and checkins[0].get("post_id") is not None else None
+        return {
+            "visitor_id": vid,
+            "checked_in_posts": checked_in_posts,
+            "completed_posts": completed_posts,
+            "last_post_id": last_post_id,
+        }
 
     def sign_in_auth_user(self, email: str, password: str) -> Dict[str, Any]:
         if not self.is_configured():

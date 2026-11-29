@@ -99,20 +99,22 @@ def register_auth_account(req: AuthRegisterRequest):
     if existing:
         raise HTTPException(status_code=409, detail="Email sudah terdaftar. Silakan langsung login.")
 
-    user = supabase_service.create_auth_user(clean_email, req.password, req.nickname.strip())
-    visitor = supabase_service.create_visitor(req.nickname.strip())
+    clean_nick = req.nickname.strip()
+    visitor = supabase_service.create_visitor(clean_nick)
+    visitor_id = int(visitor["id"])
+    user = supabase_service.create_auth_user(clean_email, req.password, clean_nick, visitor_id=visitor_id)
     return {
         "success": True,
         "user_id": user.get("id"),
         "email": clean_email,
-        "nickname": req.nickname.strip(),
-        "visitor_id": int(visitor["id"]),
+        "nickname": clean_nick,
+        "visitor_id": visitor_id,
     }
 
 
 @router.post("/auth/login")
 def login_auth_account(req: AuthLoginRequest):
-    """Login via backend memakai SUPABASE_SERVICE_ROLE_KEY tanpa perlu Anon Key di frontend."""
+    """Login via backend memakai SUPABASE_SERVICE_ROLE_KEY dan mengembalikan visitor_id tetap milik akun."""
     _require_supabase()
     clean_email = req.email.strip().lower()
     existing = supabase_service.find_auth_user_by_email(clean_email)
@@ -125,17 +127,45 @@ def login_auth_account(req: AuthLoginRequest):
         raise HTTPException(status_code=401, detail=str(err)) from err
 
     user = session.get("user") or existing
-    meta = user.get("user_metadata") or {}
+    meta = dict(user.get("user_metadata") or {})
     nickname = (meta.get("nickname") or meta.get("full_name") or clean_email.split("@")[0]).strip()[:25]
-    visitor = supabase_service.create_visitor(nickname)
+
+    visitor_id: Optional[int] = None
+    raw_vid = meta.get("visitor_id")
+    if raw_vid is not None:
+        try:
+            existing_visitor = supabase_service.get_visitor(int(raw_vid))
+            if existing_visitor:
+                visitor_id = int(existing_visitor["id"])
+        except Exception:
+            visitor_id = None
+
+    if visitor_id is None:
+        visitor = supabase_service.create_visitor(nickname)
+        visitor_id = int(visitor["id"])
+        if user.get("id"):
+            try:
+                meta["visitor_id"] = visitor_id
+                meta.setdefault("nickname", nickname)
+                supabase_service.update_auth_user_metadata(str(user["id"]), meta)
+            except Exception as err:
+                print(f"[Auth] Gagal menyimpan visitor_id ke user_metadata: {err}", flush=True)
+
     return {
         "success": True,
         "user_id": user.get("id"),
         "email": clean_email,
         "nickname": nickname,
-        "visitor_id": int(visitor["id"]),
+        "visitor_id": visitor_id,
         "access_token": session.get("access_token"),
     }
+
+
+@router.get("/visitors/{visitor_id}/progress")
+def get_visitor_progress(visitor_id: int):
+    """Mengambil riwayat check-in dan penyelesaian pos pengunjung dari Supabase."""
+    _require_supabase()
+    return supabase_service.get_visitor_progress(visitor_id)
 
 
 @router.post("/visitors", response_model=VisitorResponse)

@@ -192,6 +192,9 @@ class NesaAuthManager {
     this.visitorId = null;
     localStorage.removeItem('nesamate_auth_user');
     localStorage.removeItem('nesamate_visitor_id');
+    if (window.nesaApp && typeof window.nesaApp.resetChallengeProgressUI === 'function') {
+      window.nesaApp.resetChallengeProgressUI();
+    }
     this.clearSignedInUI();
   }
 
@@ -205,6 +208,9 @@ class NesaAuthManager {
     localStorage.setItem('nesamate_user_name', nickname);
     if (window.nesaApp) {
       window.nesaApp.userName = nickname;
+      if (typeof window.nesaApp.syncChallengeProgressFromServer === 'function') {
+        window.nesaApp.syncChallengeProgressFromServer();
+      }
     }
 
     const authCard = document.getElementById('auth-box-wrapper');

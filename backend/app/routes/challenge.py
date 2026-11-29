@@ -1,6 +1,12 @@
 from fastapi import APIRouter, HTTPException
-from backend.app.models.schemas import ValidateCodeRequest, ValidateCodeResponse
-from backend.app.services.challenge import challenge_service
+try:
+    from backend.app.models.schemas import ValidateCodeRequest, ValidateCodeResponse
+    from backend.app.services.challenge import challenge_service
+    from backend.app.services.supabase_service import supabase_service
+except ImportError:
+    from app.models.schemas import ValidateCodeRequest, ValidateCodeResponse
+    from app.services.challenge import challenge_service
+    from app.services.supabase_service import supabase_service
 
 router = APIRouter(prefix="/api/challenge", tags=["Challenge"])
 
@@ -16,6 +22,18 @@ def validate_pos_code(req: ValidateCodeRequest):
         post_id=req.post_id,
         code=req.code
     )
+    if success and req.visitor_id and supabase_service.is_configured():
+        try:
+            supabase_service.upsert_checkin(req.visitor_id, req.post_id, "manual")
+            supabase_service.insert_pos_event(
+                post_id=req.post_id,
+                visitor_id=req.visitor_id,
+                event_id=f"passcode-v{req.visitor_id}-p{req.post_id}",
+                event_type="completed",
+                payload={"method": "passcode"},
+            )
+        except Exception as err:
+            print(f"[Challenge] Gagal menyimpan progress passcode ke Supabase: {err}", flush=True)
     return ValidateCodeResponse(
         success=success,
         post_id=req.post_id,
