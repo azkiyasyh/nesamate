@@ -183,6 +183,51 @@ def _fetch_bmkg_lidah_wetan(client: httpx.Client) -> Optional[Dict[str, Any]]:
         return None
 
 
+_CROWD_CACHE: Dict[str, Any] = {
+    "data": None,
+    "fetched_at": 0.0,
+}
+CROWD_CACHE_TTL_SECONDS = 20
+
+
+def _get_crowd_snapshot(force: bool = False) -> Dict[str, Any]:
+    now_ts = time.time()
+    cached = _CROWD_CACHE.get("data")
+    if cached is not None and not force and (now_ts - float(_CROWD_CACHE.get("fetched_at") or 0.0)) < CROWD_CACHE_TTL_SECONDS:
+        return cached
+    try:
+        try:
+            from backend.app.services.supabase_service import supabase_service
+        except ImportError:
+            from app.services.supabase_service import supabase_service
+
+        if supabase_service.is_configured():
+            data = supabase_service.get_park_and_posts_occupancy(active_window_minutes=20)
+            _CROWD_CACHE["data"] = data
+            _CROWD_CACHE["fetched_at"] = now_ts
+            return data
+    except Exception:
+        if cached is not None:
+            return cached
+
+    default_posts = [
+        {"post_id": 1, "name": "Pos 1: Pixora", "playing_now": 0, "visits_today": 0, "completed_today": 0, "crowd_label": "Lowong", "crowd_tone": "good"},
+        {"post_id": 2, "name": "Pos 2: BIOVA", "playing_now": 0, "visits_today": 0, "completed_today": 0, "crowd_label": "Lowong", "crowd_tone": "good"},
+        {"post_id": 3, "name": "Pos 3: Wildex", "playing_now": 0, "visits_today": 0, "completed_today": 0, "crowd_label": "Lowong", "crowd_tone": "good"},
+        {"post_id": 4, "name": "Pos 4: BioSphere", "playing_now": 0, "visits_today": 0, "completed_today": 0, "crowd_label": "Lowong", "crowd_tone": "good"},
+        {"post_id": 5, "name": "Pos 5: Animora", "playing_now": 0, "visits_today": 0, "completed_today": 0, "crowd_label": "Lowong", "crowd_tone": "good"},
+        {"post_id": 6, "name": "Pos 6: SmartPark Vision", "playing_now": 0, "visits_today": 0, "completed_today": 0, "crowd_label": "Lowong", "crowd_tone": "good"},
+    ]
+    return {
+        "updated_at": datetime.now(WIB_TZ).strftime("%H:%M WIB"),
+        "active_window_minutes": 20,
+        "active_visitors_in_park": 0,
+        "total_playing_in_posts_now": 0,
+        "total_visitors_today": 0,
+        "posts": default_posts,
+    }
+
+
 @router.get("/realtime")
 def get_realtime_environment(refresh: bool = Query(False)):
     now_ts = time.time()
@@ -191,9 +236,9 @@ def get_realtime_environment(refresh: bool = Query(False)):
 
     if cached_data is not None:
         if not refresh and age < CACHE_TTL_SECONDS:
-            return cached_data
+            return {**cached_data, "crowd": _get_crowd_snapshot(force=False)}
         if refresh and age < MIN_FORCE_REFRESH_SECONDS:
-            return cached_data
+            return {**cached_data, "crowd": _get_crowd_snapshot(force=True)}
 
     now_wib = datetime.now(WIB_TZ)
 
@@ -350,14 +395,14 @@ def get_realtime_environment(refresh: bool = Query(False)):
 
         _CACHE["data"] = result
         _CACHE["fetched_at"] = now_ts
-        return result
+        return {**result, "crowd": _get_crowd_snapshot(force=refresh)}
 
     except Exception as exc:
         if cached_data is not None:
-            return cached_data
+            return {**cached_data, "crowd": _get_crowd_snapshot(force=False)}
 
         is_day_fallback = 6 <= now_wib.hour < 18
-        return {
+        fallback_res = {
             "location": "Hutan UNESA Lidah Wetan, Surabaya",
             "coordinates": {"lat": HUTAN_LAT, "lng": HUTAN_LNG},
             "updated_at": now_wib.strftime("%H:%M WIB"),
@@ -401,3 +446,4 @@ def get_realtime_environment(refresh: bool = Query(False)):
             "comfort_badge": "Nyaman Dijelajahi",
             "nesa_advice": "Suasana Hutan UNESA teduh di bawah pepohonan rimbun. Jangan lupa bawa air minum saat berkeliling ya!",
         }
+        return {**fallback_res, "crowd": _get_crowd_snapshot(force=False)}

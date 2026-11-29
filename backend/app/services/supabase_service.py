@@ -24,6 +24,29 @@ def _b64url_decode(data: str) -> bytes:
     return base64.urlsafe_b64decode(data + padding)
 
 
+def _parse_iso_utc(ts_str: Optional[str]):
+    if not ts_str:
+        return None
+    from datetime import datetime, timezone
+    import re
+
+    s = str(ts_str).strip()
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    # Normalisasi panjang mikrodetik agar kompatibel dengan Python 3.10 fromisoformat
+    m = re.match(r"^(\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2})\.(\d+)(.*)$", s)
+    if m:
+        frac = (m.group(2) + "000000")[:6]
+        s = f"{m.group(1)}.{frac}{m.group(3)}"
+    try:
+        dt = datetime.fromisoformat(s)
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=timezone.utc)
+        return dt.astimezone(timezone.utc)
+    except Exception:
+        return None
+
+
 class SupabaseService:
     """Klien REST Supabase (service_role) + penandatangan JWT & SHA-256 API key pos."""
 
@@ -158,6 +181,16 @@ class SupabaseService:
         )
         return rows[0] if rows else None
 
+    def update_visitor_display_name(self, visitor_id: int, display_name: str) -> Optional[Dict[str, Any]]:
+        rows = self._request(
+            "PATCH",
+            "visitors",
+            params={"id": f"eq.{int(visitor_id)}"},
+            json_body={"display_name": display_name.strip()[:60]},
+            extra_headers={"Prefer": "return=representation"},
+        )
+        return rows[0] if rows else None
+
     def get_post(self, post_id: int) -> Optional[Dict[str, Any]]:
         rows = self._request(
             "GET",
@@ -183,11 +216,18 @@ class SupabaseService:
         return rows[0] if rows else None
 
     def upsert_checkin(self, visitor_id: int, post_id: int, method: str) -> Dict[str, Any]:
+        from datetime import datetime, timezone
+
         rows = self._request(
             "POST",
             "checkins",
             params={"on_conflict": "visitor_id,post_id"},
-            json_body={"visitor_id": int(visitor_id), "post_id": int(post_id), "method": method},
+            json_body={
+                "visitor_id": int(visitor_id),
+                "post_id": int(post_id),
+                "method": method,
+                "created_at": datetime.now(timezone.utc).isoformat(),
+            },
             extra_headers={"Prefer": "resolution=merge-duplicates,return=representation"},
         )
         return rows[0]
@@ -334,7 +374,11 @@ class SupabaseService:
             raise RuntimeError("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diset.")
         clean_email = (email or "").strip().lower()
         clean_nick = (nickname or "").strip()
-        meta: Dict[str, Any] = {"nickname": clean_nick, "full_name": clean_nick}
+        meta: Dict[str, Any] = {
+            "nickname": clean_nick,
+            "full_name": clean_nick,
+            "nickname_customized": True,
+        }
         if visitor_id is not None:
             meta["visitor_id"] = int(visitor_id)
         resp = self._client.post(
@@ -384,6 +428,202 @@ class SupabaseService:
             "completed_posts": completed_posts,
             "last_post_id": last_post_id,
         }
+
+    def get_park_and_posts_occupancy(self, active_window_minutes: int = 20) -> Dict[str, Any]:
+        """
+        Hitung statistik keramaian kawasan & tiap pos (Pos 1-6) secara akurat:
+        - playing_now: pengunjung yang check-in / event 'started' dalam X menit terakhir & belum 'completed' setelahnya di pos tsb
+        - visits_today: total pengunjung unik di pos tsb hari ini (sejak 00:00 WIB)
+        - completed_today: total pengunjung unik yang menuntaskan misi pos tsb hari ini (sejak 00:00 WIB)
+        - active_visitors_in_park: pengunjung aktif di kawasan dalam 15 menit terakhir (GPS / check-in / event pos)
+        - total_visitors_today: total pengunjung unik di kawasan hari ini (sejak 00:00 WIB)
+        """
+        from datetime import datetime, timezone, timedelta
+
+        wib_tz = timezone(timedelta(hours=7))
+        now_utc = datetime.now(timezone.utc)
+        now_wib = now_utc.astimezone(wib_tz)
+
+        start_of_day_wib = now_wib.replace(hour=0, minute=0, second=0, microsecond=0)
+        start_of_day_utc = start_of_day_wib.astimezone(timezone.utc)
+        active_cutoff_utc = now_utc - timedelta(minutes=max(1, int(active_window_minutes)))
+        park_active_cutoff_utc = now_utc - timedelta(minutes=15)
+
+        query_since_utc = min(start_of_day_utc, active_cutoff_utc).isoformat()
+
+        default_names = {
+            1: "Pos 1: Pixora",
+            2: "Pos 2: BIOVA",
+            3: "Pos 3: Wildex",
+            4: "Pos 4: BioSphere",
+            5: "Pos 5: Animora",
+            6: "Pos 6: SmartPark Vision",
+        }
+
+        posts_rows = self._request("GET", "posts", params={"select": "id,name", "order": "id.asc"}) or []
+        post_names = dict(default_names)
+        for p in posts_rows:
+            pid = p.get("id")
+            if pid is not None and p.get("name"):
+                post_names[int(pid)] = str(p["name"])
+
+        checkins = self._request(
+            "GET",
+            "checkins",
+            params={
+                "created_at": f"gte.{query_since_utc}",
+                "select": "visitor_id,post_id,created_at",
+            },
+        ) or []
+
+        events = self._request(
+            "GET",
+            "pos_events",
+            params={
+                "created_at": f"gte.{query_since_utc}",
+                "select": "visitor_id,post_id,event_type,created_at",
+            },
+        ) or []
+
+        live_locs = self._request(
+            "GET",
+            "live_locations",
+            params={
+                "updated_at": f"gte.{query_since_utc}",
+                "select": "visitor_id,updated_at",
+            },
+        ) or []
+
+        park_active_visitors = set()
+        park_today_visitors = set()
+
+        # Struktur per pos
+        visits_today_by_post: Dict[int, set] = {pid: set() for pid in range(1, 7)}
+        completed_today_by_post: Dict[int, set] = {pid: set() for pid in range(1, 7)}
+        latest_start_by_post: Dict[int, Dict[int, Any]] = {pid: {} for pid in range(1, 7)}
+        latest_complete_by_post: Dict[int, Dict[int, Any]] = {pid: {} for pid in range(1, 7)}
+
+        for loc in live_locs:
+            vid = loc.get("visitor_id")
+            ts = _parse_iso_utc(loc.get("updated_at"))
+            if vid is None or ts is None:
+                continue
+            vid_int = int(vid)
+            if ts >= start_of_day_utc:
+                park_today_visitors.add(vid_int)
+            if ts >= park_active_cutoff_utc:
+                park_active_visitors.add(vid_int)
+
+        for chk in checkins:
+            vid = chk.get("visitor_id")
+            pid = chk.get("post_id")
+            ts = _parse_iso_utc(chk.get("created_at"))
+            if vid is None or pid is None or ts is None:
+                continue
+            vid_int, pid_int = int(vid), int(pid)
+            if ts >= start_of_day_utc:
+                park_today_visitors.add(vid_int)
+                if pid_int in visits_today_by_post:
+                    visits_today_by_post[pid_int].add(vid_int)
+            if ts >= park_active_cutoff_utc:
+                park_active_visitors.add(vid_int)
+            if ts >= active_cutoff_utc and pid_int in latest_start_by_post:
+                prev = latest_start_by_post[pid_int].get(vid_int)
+                if prev is None or ts > prev:
+                    latest_start_by_post[pid_int][vid_int] = ts
+
+        for ev in events:
+            vid = ev.get("visitor_id")
+            pid = ev.get("post_id")
+            etype = (ev.get("event_type") or "").strip().lower()
+            ts = _parse_iso_utc(ev.get("created_at"))
+            if vid is None or pid is None or ts is None:
+                continue
+            vid_int, pid_int = int(vid), int(pid)
+            if ts >= start_of_day_utc:
+                park_today_visitors.add(vid_int)
+                if pid_int in visits_today_by_post:
+                    visits_today_by_post[pid_int].add(vid_int)
+                if etype == "completed" and pid_int in completed_today_by_post:
+                    completed_today_by_post[pid_int].add(vid_int)
+            if ts >= park_active_cutoff_utc:
+                park_active_visitors.add(vid_int)
+            if pid_int in latest_start_by_post:
+                if etype == "started" and ts >= active_cutoff_utc:
+                    prev = latest_start_by_post[pid_int].get(vid_int)
+                    if prev is None or ts > prev:
+                        latest_start_by_post[pid_int][vid_int] = ts
+                elif etype == "completed" and ts >= active_cutoff_utc:
+                    prev_c = latest_complete_by_post[pid_int].get(vid_int)
+                    if prev_c is None or ts > prev_c:
+                        latest_complete_by_post[pid_int][vid_int] = ts
+
+        posts_summary = []
+        total_playing_now = 0
+        for pid in range(1, 7):
+            playing_visitors = set()
+            for vid_int, start_ts in latest_start_by_post[pid].items():
+                comp_ts = latest_complete_by_post[pid].get(vid_int)
+                if comp_ts is None or start_ts > comp_ts:
+                    playing_visitors.add(vid_int)
+
+            playing_count = len(playing_visitors)
+            total_playing_now += playing_count
+            visits_today_count = len(visits_today_by_post[pid])
+            completed_today_count = len(completed_today_by_post[pid])
+
+            if playing_count >= 7:
+                crowd_label, crowd_tone = "Ramai", "warn"
+            elif playing_count >= 3:
+                crowd_label, crowd_tone = "Normal", "moderate"
+            else:
+                crowd_label, crowd_tone = "Lowong", "good"
+
+            posts_summary.append(
+                {
+                    "post_id": pid,
+                    "name": post_names.get(pid, f"Pos {pid}"),
+                    "playing_now": playing_count,
+                    "visits_today": visits_today_count,
+                    "completed_today": completed_today_count,
+                    "crowd_label": crowd_label,
+                    "crowd_tone": crowd_tone,
+                }
+            )
+
+        return {
+            "updated_at": now_wib.strftime("%H:%M WIB"),
+            "active_window_minutes": int(active_window_minutes),
+            "active_visitors_in_park": len(park_active_visitors),
+            "total_playing_in_posts_now": total_playing_now,
+            "total_visitors_today": len(park_today_visitors),
+            "posts": posts_summary,
+        }
+
+    def get_auth_user_by_access_token(self, access_token: str) -> Optional[Dict[str, Any]]:
+        if not self.is_configured():
+            raise RuntimeError("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diset.")
+        resp = self._client.get(
+            f"{self.url}/auth/v1/user",
+            headers={
+                "apikey": self.service_key,
+                "Authorization": f"Bearer {(access_token or '').strip()}",
+            },
+        )
+        if resp.status_code >= 400:
+            return None
+        return resp.json()
+
+    def get_auth_user_by_id(self, user_id: str) -> Optional[Dict[str, Any]]:
+        if not self.is_configured():
+            raise RuntimeError("SUPABASE_URL atau SUPABASE_SERVICE_ROLE_KEY belum diset.")
+        resp = self._client.get(
+            f"{self.url}/auth/v1/admin/users/{user_id}",
+            headers=self._headers(),
+        )
+        if resp.status_code >= 400:
+            return None
+        return resp.json()
 
     def sign_in_auth_user(self, email: str, password: str) -> Dict[str, Any]:
         if not self.is_configured():

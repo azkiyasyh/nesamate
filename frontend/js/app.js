@@ -477,6 +477,7 @@ class NesaApp {
         this.restoreChallengeMainUI();
       }
       this.syncChallengeProgressFromServer();
+      this.fetchPostsOccupancy();
     } else if (screenId === 'screen-jogging-mode') {
       this.activeMapMode = 'jogging';
       if (window.nesaMap) {
@@ -547,6 +548,11 @@ class NesaApp {
         e.preventDefault();
       }
       console.log("Tombol Start diklik!");
+
+      if (window.nesaAuth && window.nesaAuth.needsNicknameSetup) {
+        window.nesaAuth.openNicknameModal(() => handleStart());
+        return;
+      }
 
       const val = (nameInput ? nameInput.value.trim() : '') || this.userName || 'Teman';
       this.userName = val;
@@ -977,6 +983,10 @@ class NesaApp {
     this.challengeState.positions.forEach(pos => {
       const isCompleted = pos.completed;
       const isActive = (pos.index === this.challengeState.activePosIndex);
+      const occ = (this.posOccupancyMap && this.posOccupancyMap[pos.index]) || null;
+      const occHtml = occ
+        ? `<div class="pos-occupancy-inline">🎮 ${occ.playing_now} sedang bermain • 📅 ${occ.visits_today} kunjungan hari ini</div>`
+        : '';
 
       if (isCompleted) {
         // State 1: Pos SUDAH Selesai (Dark Forest #1E3B2F Solid)
@@ -986,6 +996,7 @@ class NesaApp {
           <div>
             <div class="pos-completed-title">${pos.name}</div>
             <div class="pos-completed-sub">${pos.title}</div>
+            ${occ ? `<div style="font-size:10.5px;color:#D4E2D8;margin-top:3px;">🎮 ${occ.playing_now} bermain • 📅 ${occ.visits_today} hari ini</div>` : ''}
           </div>
           <div class="badge-tercapai">✓ Tercapai</div>
         `;
@@ -1000,6 +1011,7 @@ class NesaApp {
             <span class="badge-pos-active">Misi Aktif</span>
           </div>
           <div style="font-size:13px; font-weight:700; color:#1E3B2F;">${pos.title}</div>
+          ${occHtml}
           <p class="pos-active-desc">${pos.desc}</p>
           <div class="pos-input-group">
             <input type="text" id="input-passcode-${pos.id}" class="passcode-pill-input" placeholder="KATA KUNCI..." />
@@ -1023,6 +1035,7 @@ class NesaApp {
           <div>
             <div class="pos-locked-title">${pos.name}</div>
             <div style="font-size:11.5px; color:#788079;">${pos.title}</div>
+            ${occHtml}
           </div>
           <span style="font-size:12px; font-weight:700; color:var(--color-primary);">Pilih →</span>
         `;
@@ -1688,6 +1701,54 @@ class NesaApp {
 
     setTxt('env-nesa-advice-text', data.nesa_advice || '');
     setTxt('env-source-footer', `Sumber: ${data.source || 'Open-Meteo • BMKG Lidah Wetan'}`);
+
+    if (data.crowd) {
+      this.applyOccupancyData(data.crowd);
+    }
+  }
+
+  async fetchPostsOccupancy() {
+    try {
+      const res = await fetch(`${API_BASE_URL}/posts/occupancy`);
+      if (!res.ok) return;
+      const crowd = await res.json();
+      this.applyOccupancyData(crowd);
+    } catch (err) {
+      // Abaikan jika offline
+    }
+  }
+
+  applyOccupancyData(crowd) {
+    if (!crowd) return;
+    this.posOccupancyMap = {};
+    const posts = Array.isArray(crowd.posts) ? crowd.posts : [];
+    posts.forEach(p => {
+      this.posOccupancyMap[Number(p.post_id)] = p;
+    });
+
+    const parkBadge = document.getElementById('env-crowd-park-badge');
+    if (parkBadge) {
+      const activeNow = crowd.active_visitors_in_park ?? 0;
+      const totalToday = crowd.total_visitors_today ?? 0;
+      parkBadge.textContent = `🏃 ${activeNow} aktif • 📅 ${totalToday} hari ini`;
+    }
+
+    const listEl = document.getElementById('env-crowd-posts-list');
+    if (listEl && posts.length > 0) {
+      listEl.innerHTML = posts.map(p => `
+        <div class="env-crowd-pos-row">
+          <span class="env-crowd-pos-name">${p.name}</span>
+          <div class="env-crowd-pos-right">
+            <span class="env-crowd-pos-nums">🎮 ${p.playing_now} main • 📅 ${p.visits_today} hari ini</span>
+            <span class="env-status-chip tone-${p.crowd_tone || 'good'}">${p.crowd_label || 'Lowong'}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    if (this.currentScreen === 'screen-challenge-mode') {
+      this.renderChallengeCards();
+    }
   }
 
   speakEnvironmentSummary() {

@@ -182,3 +182,14 @@ class AuthRegisterRequest(BaseModel):
 class AuthLoginRequest(BaseModel):
     email: str = Field(..., min_length=5, max_length=120)
     password: str = Field(..., min_length=1, max_length=100)
+
+
+class AuthOAuthSyncRequest(BaseModel):
+    access_token: str = Field(..., min_length=10)
+
+
+class AuthUpdateNicknameRequest(BaseModel):
+    nickname: str = Field(..., min_length=1, max_length=25)
+    access_token: Optional[str] = None
+    user_id: Optional[str] = None
+    visitor_id: Optional[int] = Field(default=None, ge=1)

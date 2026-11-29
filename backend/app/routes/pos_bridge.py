@@ -8,7 +8,9 @@ try:
     from backend.app.models.schemas import (
         AuthCheckEmailRequest,
         AuthLoginRequest,
+        AuthOAuthSyncRequest,
         AuthRegisterRequest,
+        AuthUpdateNicknameRequest,
         CheckinRequest,
         CheckinResponse,
         PosEventRequest,
@@ -24,7 +26,9 @@ except ImportError:
     from app.models.schemas import (
         AuthCheckEmailRequest,
         AuthLoginRequest,
+        AuthOAuthSyncRequest,
         AuthRegisterRequest,
+        AuthUpdateNicknameRequest,
         CheckinRequest,
         CheckinResponse,
         PosEventRequest,
@@ -158,6 +162,102 @@ def login_auth_account(req: AuthLoginRequest):
         "nickname": nickname,
         "visitor_id": visitor_id,
         "access_token": session.get("access_token"),
+    }
+
+
+@router.post("/auth/oauth-sync")
+def sync_oauth_account(req: AuthOAuthSyncRequest):
+    """Sinkronkan akun Google OAuth dengan tabel visitors & cek apakah display_name sudah di-custom."""
+    _require_supabase()
+    user = supabase_service.get_auth_user_by_access_token(req.access_token)
+    if not user or not user.get("id"):
+        raise HTTPException(status_code=401, detail="Sesi Google OAuth tidak valid atau kedaluwarsa.")
+
+    clean_email = (user.get("email") or "").strip().lower()
+    meta = dict(user.get("user_metadata") or {})
+    raw_name = (meta.get("nickname") or meta.get("full_name") or meta.get("name") or clean_email.split("@")[0] or "Teman").strip()
+    suggested_nick = raw_name.split()[0][:25] if not meta.get("nickname") and " " in raw_name else raw_name[:25]
+    if not suggested_nick:
+        suggested_nick = "Teman"
+
+    visitor_id: Optional[int] = None
+    raw_vid = meta.get("visitor_id")
+    if raw_vid is not None:
+        try:
+            existing_visitor = supabase_service.get_visitor(int(raw_vid))
+            if existing_visitor:
+                visitor_id = int(existing_visitor["id"])
+        except Exception:
+            visitor_id = None
+
+    meta_changed = False
+    if visitor_id is None:
+        visitor = supabase_service.create_visitor(suggested_nick)
+        visitor_id = int(visitor["id"])
+        meta["visitor_id"] = visitor_id
+        meta_changed = True
+
+    if not meta.get("nickname"):
+        meta["nickname"] = suggested_nick
+        meta_changed = True
+
+    if meta_changed:
+        try:
+            supabase_service.update_auth_user_metadata(str(user["id"]), meta)
+        except Exception as err:
+            print(f"[Auth OAuth] Gagal memperbarui user_metadata: {err}", flush=True)
+
+    needs_nickname = not bool(meta.get("nickname_customized"))
+    return {
+        "success": True,
+        "user_id": user.get("id"),
+        "email": clean_email,
+        "nickname": str(meta.get("nickname") or suggested_nick)[:25],
+        "visitor_id": visitor_id,
+        "needs_nickname": needs_nickname,
+        "access_token": req.access_token,
+    }
+
+
+@router.post("/auth/nickname")
+def update_auth_nickname(req: AuthUpdateNicknameRequest):
+    """Simpan nama panggilan pilihan pengunjung ke user_metadata & tabel visitors.display_name."""
+    _require_supabase()
+    clean_nick = req.nickname.strip()[:25]
+    if not clean_nick:
+        raise HTTPException(status_code=400, detail="Nama panggilan tidak boleh kosong.")
+
+    user = None
+    if req.access_token:
+        user = supabase_service.get_auth_user_by_access_token(req.access_token)
+    elif req.user_id:
+        candidate = supabase_service.get_auth_user_by_id(req.user_id.strip())
+        if candidate:
+            c_vid = (candidate.get("user_metadata") or {}).get("visitor_id")
+            if req.visitor_id is None or (c_vid is not None and int(c_vid) == int(req.visitor_id)):
+                user = candidate
+
+    if not user or not user.get("id"):
+        raise HTTPException(status_code=401, detail="Sesi akun tidak valid. Silakan login ulang.")
+
+    meta = dict(user.get("user_metadata") or {})
+    visitor_id = meta.get("visitor_id") or req.visitor_id
+    if visitor_id is not None:
+        visitor_id = int(visitor_id)
+        supabase_service.update_visitor_display_name(visitor_id, clean_nick)
+    else:
+        visitor = supabase_service.create_visitor(clean_nick)
+        visitor_id = int(visitor["id"])
+
+    meta["nickname"] = clean_nick
+    meta["visitor_id"] = visitor_id
+    meta["nickname_customized"] = True
+    supabase_service.update_auth_user_metadata(str(user["id"]), meta)
+
+    return {
+        "success": True,
+        "nickname": clean_nick,
+        "visitor_id": visitor_id,
     }
 
 
@@ -297,3 +397,16 @@ def ingest_pos_event(req: PosEventRequest, x_pos_key: Optional[str] = Header(def
         event_type=req.event_type.strip(),
         duplicate=not res["inserted"],
     )
+
+
+@router.get("/posts/occupancy")
+def get_posts_occupancy(window_minutes: int = 20):
+    """
+    Statistik pengunjung aktif yang sedang bermain di tiap pos sekarang
+    & total kunjungan hari ini (sejak 00:00 WIB) untuk NesaMate & Admin Dashboard.
+    """
+    _require_supabase()
+    try:
+        return supabase_service.get_park_and_posts_occupancy(active_window_minutes=window_minutes)
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Gagal memuat statistik keramaian pos: {err}") from err
