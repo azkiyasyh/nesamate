@@ -25,7 +25,10 @@
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 
   <!-- Custom CSS Design System (Anti-Bertumpuk & Safari Natural) -->
-  <link rel="stylesheet" href="css/style.css?v=2.4.8">
+  <link rel="stylesheet" href="css/style.css?v=2.5.2">
+
+  <!-- Digital Twin Map UI (Panel, Toolbar, Dock) -->
+  <link rel="stylesheet" href="css/digital-twin.css?v=1.0.2">
 
   <!-- 3D Digital Twin Map Styles -->
   <link rel="stylesheet" href="css/map3d.css?v=1.0.4">
@@ -204,39 +207,19 @@
         </div>
       </div>
 
-      <!-- Top Bar Minimalis & Filter POI (Unified Card Glassmorphism) -->
+      <!-- Top Bar Minimalis — hanya judul, tombol kembali, env pill, dan nav card -->
       <header class="free-top-bar">
         <div class="free-nav-header-card">
           <div class="top-bar-row">
             <button id="btn-free-back" class="btn-icon-back" title="Kembali ke Pilihan Mode">←</button>
             <div class="title-pill-badge">🌿 Hutan UNESA</div>
-            <!-- Toggle Pemilihan Map 2D dan 3D -->
+            <!-- Toggle Pemilihan Map 2D dan 3D — tetap ada di top bar agar kompatibel dengan JS -->
             <div class="map-view-toggle-pill" id="map-view-toggle">
               <button id="btn-view-2d" class="toggle-pill-btn is-active" title="Tampilan Peta 2D">2D</button>
               <button id="btn-view-3d" class="toggle-pill-btn" title="Tampilan Digital Twin 3D">3D</button>
             </div>
-            <button id="btn-free-recenter" class="btn-icon-back" title="Pusatkan ke Kampus">📍</button>
-          </div>
-
-          <!-- Container Horizontal Scrollable POI Filter Chips -->
-          <div class="poi-filter-scroll-wrapper">
-            <div class="poi-filter-chips-row">
-              <button class="pill-chip-filter is-active" data-category="hutan">
-                <span>🌲</span> Spot Hutan
-              </button>
-              <button class="pill-chip-filter is-active" data-category="musholla">
-                <span>🕌</span> Musholla
-              </button>
-              <button class="pill-chip-filter is-active" data-category="parkiran">
-                <span>🅿️</span> Parkiran
-              </button>
-              <button class="pill-chip-filter is-active" data-category="toilet">
-                <span>🚻</span> Toilet
-              </button>
-              <button class="pill-chip-filter is-active" data-category="gerbang">
-                <span>🚪</span> Gerbang
-              </button>
-            </div>
+            <!-- btn-free-recenter disembunyikan dari top-bar, fungsinya ada di right toolbar -->
+            <button id="btn-free-recenter" class="btn-icon-back" title="Pusatkan ke Kampus" style="display:none;">📍</button>
           </div>
         </div>
 
@@ -265,8 +248,60 @@
         </div>
       </header>
 
-      <!-- Bottom Navigation Bar (Fixed di Bawah: Tab Peta | Tab AI Guide) -->
-      <nav class="bottom-nav-bar">
+      <!-- ============================================================
+           PLACES PANEL — Sidebar daftar destinasi (Digital Twin Style)
+           ============================================================ -->
+      <div id="places-panel" class="places-panel">
+        <!-- Panel Header -->
+        <div class="places-panel-header">
+          <div class="places-panel-title-row">
+            <span class="places-panel-icon">🗺️</span>
+            <h4 class="places-panel-title">Destinasi</h4>
+          </div>
+          <button id="btn-toggle-places-panel" class="btn-places-panel-toggle" title="Sembunyikan panel">‹</button>
+        </div>
+
+        <!-- Category Filter Tabs (kompak) -->
+        <div class="places-filter-tabs">
+          <button class="places-filter-tab is-active" data-panel-cat="all">Semua</button>
+          <button class="places-filter-tab" data-panel-cat="hutan">🌲</button>
+          <button class="places-filter-tab" data-panel-cat="musholla">🕌</button>
+          <button class="places-filter-tab" data-panel-cat="parkiran">🅿️</button>
+          <button class="places-filter-tab" data-panel-cat="toilet">🚻</button>
+          <button class="places-filter-tab" data-panel-cat="gerbang">🚪</button>
+        </div>
+
+        <!-- Scrollable list -->
+        <div id="places-list" class="places-list"></div>
+
+        <!-- Panel Footer Actions -->
+        <div class="places-panel-footer">
+          <button id="btn-places-reset-view" class="btn-places-footer-action">
+            🗺️ Tampilkan Semua Area
+          </button>
+        </div>
+      </div>
+
+      <!-- Toggle pill saat panel disembunyikan -->
+      <button id="btn-open-places-panel" class="btn-places-panel-open" title="Daftar Destinasi" style="display:none;">
+        🗺️
+      </button>
+
+      <!-- ============================================================
+           RIGHT VERTICAL TOOLBAR (Digital Twin Map Controls)
+           ============================================================ -->
+      <div class="map-right-toolbar">
+        <button id="btn-toolbar-places" class="toolbar-btn toolbar-btn-places" title="Daftar Tempat">🗺️</button>
+        <div class="toolbar-divider"></div>
+        <button id="btn-toolbar-zoom-in"  class="toolbar-btn" title="Zoom In"  onclick="window.nesaMap&&window.nesaMap.map&&window.nesaMap.map.zoomIn()">+</button>
+        <button id="btn-toolbar-zoom-out" class="toolbar-btn" title="Zoom Out" onclick="window.nesaMap&&window.nesaMap.map&&window.nesaMap.map.zoomOut()">−</button>
+        <div class="toolbar-divider"></div>
+        <button id="btn-toolbar-recenter" class="toolbar-btn" title="Lokasi Saya" onclick="window.nesaMap&&window.nesaMap.recenterUser()">📍</button>
+        <button id="btn-toolbar-campus"   class="toolbar-btn" title="Tampilkan Hutan UNESA" onclick="window.nesaMap&&window.nesaMap.recenterCampus()">🌿</button>
+      </div>
+
+      <!-- Bottom Navigation Bar — Floating Dock (Peta | AI Guide) -->
+      <nav class="bottom-nav-bar bottom-nav-dock">
         <button id="nav-tab-free-map" class="bottom-nav-tab is-active">
           <span>📍</span> Peta
         </button>
@@ -624,10 +659,10 @@
   <script src="js/data.js?v=2.4.0"></script>
   <script src="js/speech.js?v=2.4.1"></script>
   <script src="js/road_nav.js?v=2.2.0"></script>
-  <script src="js/map.js?v=2.4.9"></script>
+  <script src="js/map.js?v=2.5.0"></script>
   <script src="js/map3d.js?v=1.0.5"></script>
   <script src="js/auth.js?v=1.4.0"></script>
-  <script src="js/app.js?v=2.5.8"></script>
+  <script src="js/app.js?v=2.6.3"></script>
 
 </body>
 </html>

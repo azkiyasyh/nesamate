@@ -122,6 +122,8 @@ function setAvatarState(state) {
       }
       pipContainer.classList.add('is-pip-active');
       _rescaleAvatarForPip(96);
+      // Smart positioning: update segera setelah PiP aktif
+      setTimeout(updatePipPosition, 50);
     }
   } else if (state === 'full') {
     // Mode Full: Avatar kembali ke slot utama layar
@@ -142,6 +144,112 @@ function setAvatarState(state) {
   }
 }
 window.setAvatarState = setAvatarState;
+
+/**
+ * updatePipPosition() — Smart PiP awareness
+ * Cek semua card/elemen yang mungkin tertutup PiP dan toggle CSS class yang sesuai.
+ * Dipanggil setiap kali card jogging / challenge / free-nav ditampilkan atau disembunyikan.
+ * TIDAK mengubah logika lain — hanya menambah/hapus class pada #nesa-pip-container.
+ */
+let _pipRepositionTimer = null;
+
+function _applyDynamicPipBottom() {
+  const pip = document.getElementById('nesa-pip-container');
+  if (!pip) return;
+
+  const jogScreen = document.getElementById('screen-jogging-mode');
+  const hasJogging = !!(jogScreen && jogScreen.classList.contains('is-active'));
+
+  const challengeMapView = document.getElementById('challenge-map-subview');
+  const hasChallengeCard = !!(challengeMapView && challengeMapView.classList.contains('is-visible'));
+
+  const freeNavCard = document.getElementById('free-nav-active-card');
+  const hasFreeNav = !!(freeNavCard && freeNavCard.classList.contains('is-active'));
+
+  // Terapkan class (prioritas: drawer > jogging > challenge > free-nav > default)
+  pip.classList.toggle('has-jogging-card', hasJogging);
+  pip.classList.toggle('has-challenge-card', hasChallengeCard && !hasJogging);
+  pip.classList.toggle('has-nav-card', hasFreeNav && !hasJogging && !hasChallengeCard);
+
+  // ── Smart Left: geser PiP ke kanan agar tidak tumpang tindih dengan places-panel ──
+  const placesPanel = document.getElementById('places-panel');
+  const freeScreen  = document.getElementById('screen-free-mode');
+  const isOnFreeMap = !!(freeScreen && freeScreen.classList.contains('is-active'));
+  if (isOnFreeMap) {
+    if (placesPanel && !placesPanel.classList.contains('is-hidden')) {
+      // Panel terbuka: geser PiP ke kanan panel + gap
+      const panelRect = placesPanel.getBoundingClientRect();
+      const screenRect = (pip.offsetParent || pip.parentElement)?.getBoundingClientRect();
+      if (panelRect.width > 0 && screenRect) {
+        const newLeft = Math.round(panelRect.right - screenRect.left + 10);
+        pip.style.left = newLeft + 'px';
+        pip.style.right = '';
+      } else {
+        pip.style.left = '236px';
+        pip.style.right = '';
+      }
+    } else {
+      // Panel tertutup: posisi default kiri bawah
+      pip.style.left = '14px';
+      pip.style.right = '';
+    }
+  } else {
+    // Layar lain: biarkan CSS yang atur (jangan override)
+    pip.style.left = '';
+    pip.style.right = '';
+  }
+
+  // Ukur posisi aktual elemen penghalang di bagian bawah agar PiP TIDAK PERNAH menutupi informasi/button
+  const parent = pip.offsetParent || pip.parentElement;
+  if (!parent) return;
+  const parentRect = parent.getBoundingClientRect();
+  if (parentRect.height <= 0) return;
+
+  const candidates = [];
+  const drawerAi = document.getElementById('drawer-ai-guide');
+  if (drawerAi && drawerAi.classList.contains('is-open')) candidates.push(drawerAi);
+
+  const drawerEnv = document.getElementById('drawer-free-env');
+  if (drawerEnv && drawerEnv.classList.contains('is-open')) candidates.push(drawerEnv);
+
+  if (hasJogging) {
+    const jogCard = jogScreen.querySelector('.jogging-audio-nav-card');
+    if (jogCard) candidates.push(jogCard);
+  }
+
+  if (hasChallengeCard) {
+    const chCard = document.getElementById('challenge-route-guide-card');
+    if (chCard) candidates.push(chCard);
+  }
+
+  let targetBottom = null;
+  const pipHeight = pip.offsetHeight || 126;
+  const maxBottom = Math.max(80, Math.round(parentRect.height - pipHeight - 72));
+
+  candidates.forEach(el => {
+    const rect = el.getBoundingClientRect();
+    if (rect.height > 0 && rect.width > 0 && rect.top > parentRect.top + 80) {
+      const needed = Math.ceil(parentRect.bottom - rect.top + 14);
+      if (targetBottom === null || needed > targetBottom) {
+        targetBottom = needed;
+      }
+    }
+  });
+
+  if (targetBottom !== null) {
+    pip.style.bottom = Math.min(maxBottom, Math.max(185, targetBottom)) + 'px';
+  } else {
+    pip.style.bottom = '';
+  }
+}
+
+function updatePipPosition() {
+  _applyDynamicPipBottom();
+  if (_pipRepositionTimer) clearTimeout(_pipRepositionTimer);
+  _pipRepositionTimer = setTimeout(_applyDynamicPipBottom, 350);
+}
+window.updatePipPosition = updatePipPosition;
+window.addEventListener('resize', () => updatePipPosition());
 
 function attachAvatarToScreen(screenId) {
   const container = document.getElementById('nesa-avatar-container');
@@ -485,6 +593,7 @@ class NesaApp {
       }
       const navCard = document.getElementById('free-nav-active-card');
       if (navCard) navCard.classList.remove('is-active');
+      updatePipPosition(); // Smart PiP: update saat masuk jogging (card jogging akan muncul)
 
       setTimeout(() => {
         if (this.joggingMapView === '3d') {
@@ -506,6 +615,7 @@ class NesaApp {
       }
       const navCard = document.getElementById('free-nav-active-card');
       if (navCard) navCard.classList.remove('is-active');
+      updatePipPosition(); // Smart PiP: reset saat keluar ke layar non-map
     }
   }
 
@@ -656,6 +766,143 @@ class NesaApp {
     // -----------------------------------------------------------------
     // LAYAR 3: FREE MODE
     // -----------------------------------------------------------------
+    // ----------------------------------------------------------------
+    // PLACES PANEL — Sidebar daftar destinasi (Digital Twin Style)
+    // ----------------------------------------------------------------
+    this._placesPanelVisible = true;
+    this._placesCatFilter    = 'all';
+
+    const placesPanel     = document.getElementById('places-panel');
+    const btnTogglePanel  = document.getElementById('btn-toggle-places-panel');
+    const btnOpenPanel    = document.getElementById('btn-open-places-panel');
+    const btnResetView    = document.getElementById('btn-places-reset-view');
+    const btnToolbarPlaces= document.getElementById('btn-toolbar-places');
+    const placesList      = document.getElementById('places-list');
+
+    // Helper: populate list dari NESA_DATA.spots + poi.gerbang
+    const buildPlacesList = (filterCat = 'all') => {
+      if (!placesList) return;
+      placesList.innerHTML = '';
+
+      const catColorMap = {
+        hutan: 'place-dot-hutan',
+        musholla: 'place-dot-musholla',
+        parkiran: 'place-dot-parkiran',
+        toilet: 'place-dot-toilet',
+        gerbang: 'place-dot-gerbang'
+      };
+
+      const allSpots = [
+        ...(NESA_DATA.spots || []),
+        ...(NESA_DATA.poi && NESA_DATA.poi.gerbang ? NESA_DATA.poi.gerbang.map(g => ({...g, category: 'gerbang'})) : [])
+      ];
+
+      const filtered = filterCat === 'all'
+        ? allSpots
+        : allSpots.filter(s => (s.category || '').toLowerCase() === filterCat);
+
+      if (filtered.length === 0) {
+        placesList.innerHTML = '<div style="padding:16px;text-align:center;font-size:12px;color:#7F8C6A;">Tidak ada tempat</div>';
+        return;
+      }
+
+      filtered.forEach(spot => {
+        const cat = (spot.category || 'other').toLowerCase();
+        const dotClass = catColorMap[cat] || 'place-dot-other';
+        const row = document.createElement('div');
+        row.className = 'place-row';
+        row.dataset.spotId = spot.id || '';
+        row.innerHTML = `
+          <span class="place-row-dot ${dotClass}"></span>
+          <div class="place-row-info">
+            <div class="place-row-name">${spot.icon || ''} ${spot.name}</div>
+            <div class="place-row-meta">${spot.tag || spot.desc?.slice(0,38) || cat}</div>
+          </div>
+          <button class="place-row-nav-btn" title="Petunjuk Arah" data-lat="${spot.lat}" data-lng="${spot.lng}" data-name="${(spot.name||'').replace(/"/g,'&quot;')}">🧭</button>
+        `;
+
+        // Klik baris: flyTo & tampilkan hanya marker spot yang dipilih
+        row.addEventListener('click', (e) => {
+          if (e.target.classList.contains('place-row-nav-btn')) return;
+          placesList.querySelectorAll('.place-row').forEach(r => r.classList.remove('is-selected'));
+          row.classList.add('is-selected');
+          if (window.nesaMap && window.nesaMap.map) {
+            window.nesaMap.map.flyTo([spot.lat, spot.lng], 17.5, { duration: 0.75 });
+            window.nesaMap.isAutoFollow = false;
+            // Tampilkan HANYA marker spot yang dipilih, sembunyikan yang lain
+            window.nesaMap.showSingleSpotMarker(spot.id || spot.name);
+          }
+          setTimeout(() => window.nesaMap && window.nesaMap.highlightSpot(spot.id || spot.name), 400);
+          // Perbarui posisi PiP setelah pilih destinasi
+          setTimeout(() => updatePipPosition(), 50);
+        });
+
+        // Tombol navigasi 🧭
+        const navBtn = row.querySelector('.place-row-nav-btn');
+        if (navBtn) {
+          navBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            this.routeToPoint(spot.lat, spot.lng, spot.name);
+          });
+        }
+
+        placesList.appendChild(row);
+      });
+    };
+
+    // Build list awal
+    buildPlacesList('all');
+
+    // Category filter tabs
+    const filterTabs = document.querySelectorAll('.places-filter-tab');
+    filterTabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        filterTabs.forEach(t => t.classList.remove('is-active'));
+        tab.classList.add('is-active');
+        const cat = tab.dataset.panelCat || 'all';
+        this._placesCatFilter = cat;
+        buildPlacesList(cat);
+      });
+    });
+
+    // Toggle panel (tutup / buka)
+    const togglePanelVisibility = (show) => {
+      if (!placesPanel) return;
+      this._placesPanelVisible = show;
+      if (show) {
+        placesPanel.classList.remove('is-hidden');
+        if (btnOpenPanel) btnOpenPanel.style.display = 'none';
+        if (btnToolbarPlaces) btnToolbarPlaces.classList.add('is-active');
+      } else {
+        placesPanel.classList.add('is-hidden');
+        if (btnOpenPanel) btnOpenPanel.style.display = 'flex';
+        if (btnToolbarPlaces) btnToolbarPlaces.classList.remove('is-active');
+      }
+      // Perbarui posisi PiP agar tidak tumpang tindih dengan panel
+      setTimeout(() => updatePipPosition(), 50);
+      setTimeout(() => updatePipPosition(), 380); // setelah animasi panel selesai
+    };
+
+    if (btnTogglePanel) btnTogglePanel.addEventListener('click', () => togglePanelVisibility(false));
+    if (btnOpenPanel)   btnOpenPanel.addEventListener('click',   () => togglePanelVisibility(true));
+    if (btnToolbarPlaces) btnToolbarPlaces.addEventListener('click', () => togglePanelVisibility(!this._placesPanelVisible));
+
+    // Reset view ke seluruh Hutan UNESA
+    if (btnResetView) {
+      btnResetView.addEventListener('click', () => {
+        if (window.nesaMap) {
+          window.nesaMap.isAutoFollow = false;
+          window.nesaMap.recenterCampus();
+        }
+        placesList && placesList.querySelectorAll('.place-row').forEach(r => r.classList.remove('is-selected'));
+        this.showToast('🌿 Menampilkan seluruh kawasan Hutan UNESA');
+      });
+    }
+
+    // ----------------------------------------------------------------
+    // END PLACES PANEL
+    // ----------------------------------------------------------------
+
     const btnFreeBack = document.getElementById('btn-free-back');
     if (btnFreeBack) {
       btnFreeBack.addEventListener('click', () => {
@@ -745,6 +992,7 @@ class NesaApp {
         if (window.nesa3DMap && this.currentMapView === '3d') window.nesa3DMap.clearRoute();
         const navCard = document.getElementById('free-nav-active-card');
         if (navCard) navCard.classList.remove('is-active');
+        updatePipPosition(); // Smart PiP: turun saat nav card disembunyikan
         this.setAvatarState('pip');
         this.showToast('🧭 Navigasi rute ditutup');
       });
@@ -780,9 +1028,9 @@ class NesaApp {
     if (btnJogging3D) btnJogging3D.addEventListener('click', () => this.setJoggingMapViewMode('3d'));
 
     // 3D Quick Controls
-    const btnResetView = document.getElementById('btn-3d-reset-view');
-    if (btnResetView) {
-      btnResetView.addEventListener('click', () => {
+    const btn3DResetView = document.getElementById('btn-3d-reset-view');
+    if (btn3DResetView) {
+      btn3DResetView.addEventListener('click', () => {
         if (window.nesa3DMap) {
           window.nesa3DMap.resetView();
           this.showToast('🎯 Sudut pandang kamera direset');
@@ -859,6 +1107,7 @@ class NesaApp {
         navTabMap.classList.remove('is-active');
         if (cardsContainer) cardsContainer.style.display = 'flex';
         if (mapContainer) mapContainer.classList.remove('is-visible');
+        updatePipPosition(); // Smart PiP: challenge-map tersembunyi → PiP turun
       });
     }
 
@@ -1284,6 +1533,7 @@ class NesaApp {
     if (navTabMap) navTabMap.classList.remove('is-active');
     if (cardsContainer) cardsContainer.style.display = 'flex';
     if (mapContainer) mapContainer.classList.remove('is-visible');
+    updatePipPosition(); // Smart PiP: map tersembunyi → PiP turun ke posisi default
 
     this.challengeState.activePosIndex = index;
     this.renderChallengeCards();
@@ -1316,6 +1566,7 @@ class NesaApp {
     if (progressBanner) progressBanner.style.display = 'none';
     if (cardsContainer) cardsContainer.style.display = 'none';
     if (mapContainer)   mapContainer.classList.remove('is-visible');
+    updatePipPosition(); // Smart PiP: map tersembunyi saat intro → reset PiP position
     if (bottomNav)      bottomNav.style.display      = 'none';
 
     // Avatar tampil FULL di slot intro (bukan PiP)
@@ -1501,6 +1752,8 @@ class NesaApp {
     if (nameEl) nameEl.textContent = pos.name.replace(/^Pos \d+:\s*/, '');
     if (missionEl) missionEl.textContent = pos.title;
     if (descEl) descEl.textContent = guideInfo.guide;
+    // Smart PiP: update posisi setelah card challenge diisi/ditampilkan
+    updatePipPosition();
   }
 
   /**
@@ -1535,6 +1788,7 @@ class NesaApp {
     const coords = NESA_DATA.joggingTrack.coordinates;
     const targetCoord = coords[Math.min(curIdx, coords.length - 1)];
     nesaMap.updateUserPosition(targetCoord[0], targetCoord[1]);
+    updatePipPosition();
   }
 
   navigateJoggingStep(delta) {
@@ -1567,6 +1821,7 @@ class NesaApp {
     if (pipContainer) pipContainer.classList.add('is-drawer-open');
     if (navTabFreeGuide) navTabFreeGuide.classList.add('is-active');
     if (navTabFreeMap) navTabFreeMap.classList.remove('is-active');
+    updatePipPosition();
   }
 
   openEnvironmentPanel() {
@@ -1783,6 +2038,7 @@ class NesaApp {
     if (this.currentScreen === 'screen-free-mode' || this.currentScreen === 'screen-jogging-mode') {
       this.setAvatarState('pip');
     }
+    updatePipPosition();
   }
 
   showNavigationFloatingCard(name, activeRoute) {
@@ -1797,6 +2053,7 @@ class NesaApp {
         distEl.textContent = `~${activeRoute.distMeters || 120} m (±${activeRoute.estMinutes || 2} mnt)${hint}`;
       }
       navCard.classList.add('is-active');
+      updatePipPosition(); // Smart PiP: naik saat nav card muncul
     }
   }
 
@@ -1970,6 +2227,7 @@ class NesaApp {
     const destNameEl = document.getElementById('free-nav-dest-name');
     const distEl = document.getElementById('free-nav-dest-distance');
     if (navCard) navCard.classList.add('is-active');
+    updatePipPosition(); // Smart PiP: naik saat nav card 3D muncul
     if (destNameEl) destNameEl.textContent = destinationName;
     if (distEl && distanceText) distEl.textContent = distanceText;
   }
@@ -2305,6 +2563,7 @@ class NesaApp {
       window.nesaMap.clearRoute();
       const navCard = document.getElementById('free-nav-active-card');
       if (navCard) navCard.classList.remove('is-active');
+      updatePipPosition(); // Smart PiP: turun saat rute dibersihkan
     }
 
     const spot = window.nesaMap ? window.nesaMap.findSpotAnywhere(cleanId) : null;

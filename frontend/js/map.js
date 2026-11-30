@@ -142,15 +142,14 @@ class NesaMapManager {
         this.map.removeLayer(this.layers.challenge);
       }
 
-      // Pastikan hanya layer POI resmi Hutan UNESA yang aktif
+      // Sembunyikan semua POI layer dari peta (akan muncul hanya saat dipilih dari sidebar)
       const poiKeys = ['hutan', 'musholla', 'parkiran', 'toilet', 'gerbang'];
       poiKeys.forEach(k => {
-        if (this.activeFilter[k]) {
-          this.layers[k].addTo(this.map);
-        } else if (this.map.hasLayer(this.layers[k])) {
+        if (this.map.hasLayer(this.layers[k])) {
           this.map.removeLayer(this.layers[k]);
         }
       });
+      // Render (register spotMarkers) tanpa menambahkan ke peta
       this.renderAllPOIs();
 
     } else if (containerId === 'jogging-map-container') {
@@ -325,13 +324,56 @@ class NesaMapManager {
       if (!this.activeRoute) {
         this.map.flyTo([spot.lat, spot.lng], 17.5, { duration: 0.8 });
       }
+      // Pastikan marker spot yang dipilih terlihat di peta
       const marker = this.spotMarkers[cleanId] || this.spotMarkers[spot.id?.toUpperCase()];
       if (marker) {
+        if (!this.map.hasLayer(marker)) {
+          marker.addTo(this.map);
+        }
         setTimeout(() => {
           marker.openPopup();
         }, 400);
       }
     }
+  }
+
+  /**
+   * Tampilkan satu marker spot di peta (sembunyikan marker sebelumnya jika bukan rute)
+   * Dipanggil dari sidebar saat user klik destinasi.
+   */
+  showSingleSpotMarker(spotId) {
+    if (!this.map || !spotId) return;
+    const cleanId = String(spotId).toUpperCase();
+
+    // Sembunyikan semua POI layer terlebih dahulu (hanya di free-mode / sidebar)
+    const poiKeys = ['hutan', 'musholla', 'parkiran', 'toilet', 'gerbang'];
+    poiKeys.forEach(k => {
+      if (this.map.hasLayer(this.layers[k])) {
+        this.map.removeLayer(this.layers[k]);
+      }
+    });
+
+    // Jika marker sebelumnya di-add manual, hapus dulu
+    if (this._activeSpotMarker && this.map.hasLayer(this._activeSpotMarker)) {
+      try { this.map.removeLayer(this._activeSpotMarker); } catch(e) {}
+    }
+
+    // Cari dan tampilkan marker spot yang dipilih
+    const marker = this.spotMarkers[cleanId];
+    if (marker) {
+      marker.addTo(this.map);
+      this._activeSpotMarker = marker;
+    }
+  }
+
+  /**
+   * Sembunyikan marker spot tunggal yang sedang aktif (saat panel ditutup / filter berubah)
+   */
+  hideActiveSpotMarker() {
+    if (this._activeSpotMarker && this.map && this.map.hasLayer(this._activeSpotMarker)) {
+      try { this.map.removeLayer(this._activeSpotMarker); } catch(e) {}
+    }
+    this._activeSpotMarker = null;
   }
 
   /**
