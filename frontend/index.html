@@ -28,7 +28,7 @@
   <link rel="stylesheet" href="css/style.css?v=2.5.2">
 
   <!-- Digital Twin Map UI (Panel, Toolbar, Dock) -->
-  <link rel="stylesheet" href="css/digital-twin.css?v=1.0.2">
+  <link rel="stylesheet" href="css/digital-twin.css?v=1.0.3">
 
   <!-- 3D Digital Twin Map Styles -->
   <link rel="stylesheet" href="css/map3d.css?v=1.0.4">
@@ -259,6 +259,18 @@
             <h4 class="places-panel-title">Destinasi</h4>
           </div>
           <button id="btn-toggle-places-panel" class="btn-places-panel-toggle" title="Sembunyikan panel">‹</button>
+        </div>
+
+        <!-- Kotak Pencarian Cepat Destinasi -->
+        <div class="places-search-wrap">
+          <input
+            id="input-places-search"
+            type="text"
+            class="places-search-input"
+            placeholder="🔍 Cari spot, musholla, rusa..."
+            autocomplete="off"
+          />
+          <button id="btn-clear-places-search" type="button" class="btn-places-search-clear" title="Hapus pencarian" style="display:none;">✕</button>
         </div>
 
         <!-- Category Filter Tabs (kompak) -->
@@ -662,7 +674,7 @@
   <script src="js/map.js?v=2.5.0"></script>
   <script src="js/map3d.js?v=1.1.0"></script>
   <script src="js/auth.js?v=1.4.0"></script>
-  <script src="js/app.js?v=2.6.7"></script>
+  <script src="js/app.js?v=2.6.8"></script>
 
 </body>
 </html>

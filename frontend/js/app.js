@@ -811,6 +811,7 @@ class NesaApp {
     // ----------------------------------------------------------------
     this._placesPanelVisible = true;
     this._placesCatFilter    = 'all';
+    this._placesSearchQuery  = '';
 
     const placesPanel     = document.getElementById('places-panel');
     const btnTogglePanel  = document.getElementById('btn-toggle-places-panel');
@@ -818,9 +819,11 @@ class NesaApp {
     const btnResetView    = document.getElementById('btn-places-reset-view');
     const btnToolbarPlaces= document.getElementById('btn-toolbar-places');
     const placesList      = document.getElementById('places-list');
+    const placesSearchIn  = document.getElementById('input-places-search');
+    const placesSearchClr = document.getElementById('btn-clear-places-search');
 
     // Helper: populate list dari NESA_DATA.spots + poi.gerbang
-    const buildPlacesList = (filterCat = 'all') => {
+    const buildPlacesList = (filterCat = this._placesCatFilter, searchQuery = this._placesSearchQuery) => {
       if (!placesList) return;
       placesList.innerHTML = '';
 
@@ -837,9 +840,14 @@ class NesaApp {
         ...(NESA_DATA.poi && NESA_DATA.poi.gerbang ? NESA_DATA.poi.gerbang.map(g => ({...g, category: 'gerbang'})) : [])
       ];
 
-      const filtered = filterCat === 'all'
-        ? allSpots
-        : allSpots.filter(s => (s.category || '').toLowerCase() === filterCat);
+      const q = String(searchQuery || '').trim().toLowerCase();
+      const filtered = allSpots.filter(s => {
+        const catOk = filterCat === 'all' || (s.category || '').toLowerCase() === filterCat;
+        if (!catOk) return false;
+        if (!q) return true;
+        const hay = `${s.name || ''} ${s.tag || ''} ${s.desc || ''} ${s.category || ''}`.toLowerCase();
+        return hay.includes(q);
+      });
 
       if (filtered.length === 0) {
         placesList.innerHTML = '<div style="padding:16px;text-align:center;font-size:12px;color:#7F8C6A;">Tidak ada tempat</div>';
@@ -894,7 +902,29 @@ class NesaApp {
     };
 
     // Build list awal
-    buildPlacesList('all');
+    buildPlacesList('all', '');
+
+    if (placesSearchIn) {
+      placesSearchIn.addEventListener('input', (e) => {
+        this._placesSearchQuery = e.target.value || '';
+        if (placesSearchClr) {
+          placesSearchClr.style.display = this._placesSearchQuery.trim() ? 'flex' : 'none';
+        }
+        buildPlacesList(this._placesCatFilter, this._placesSearchQuery);
+      });
+    }
+
+    if (placesSearchClr) {
+      placesSearchClr.addEventListener('click', () => {
+        this._placesSearchQuery = '';
+        if (placesSearchIn) {
+          placesSearchIn.value = '';
+          placesSearchIn.focus();
+        }
+        placesSearchClr.style.display = 'none';
+        buildPlacesList(this._placesCatFilter, '');
+      });
+    }
 
     // Category filter tabs
     const filterTabs = document.querySelectorAll('.places-filter-tab');
