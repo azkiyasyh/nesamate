@@ -141,6 +141,14 @@ class RAGService:
             q_tokens = set(raw_tokens)
 
         asks_fauna = any(k in raw_tokens for k in ("hewan", "satwa", "binatang", "fauna"))
+        condition_keywords = {
+            "kondisi", "keadaan", "cuaca", "suhu", "panas", "dingin", "adem",
+            "sejuk", "gerah", "hujan", "gerimis", "mendung", "cerah", "banjir",
+            "air", "kelembapan", "lembap", "udara", "polusi", "aqi", "pm25",
+            "angin", "uv", "ramai", "rame", "sepi", "pengunjung", "sensor",
+            "sekarang", "terkini", "realtime", "aman", "nyaman"
+        }
+        asks_condition = any(k in raw_tokens for k in condition_keywords)
         scored: List[Tuple[float, Dict[str, Any]]] = []
 
         for doc in self.docs:
@@ -160,7 +168,7 @@ class RAGService:
         general_tokens = {"halo", "hai", "kabar", "siapa", "pagi", "siang", "sore", "malam", "terima", "makasih", "ok", "oke", "siap"}
         is_general_query = any(t in general_tokens for t in q_tokens) and not top_docs
 
-        if is_general_query:
+        if is_general_query and not asks_condition:
             context_block = (
                 "<konteks>\n"
                 "[1] Nesa adalah AI pemandu wisata virtual resmi di kawasan Hutan UNESA Lidah Wetan, Surabaya.\n"
@@ -170,17 +178,29 @@ class RAGService:
             return location_block, context_block
 
         # Fallback jika query tidak cocok dengan dokumen khusus: ambil spot terdekat jika ada
-        if not top_docs and nearest:
+        if not top_docs and nearest and not asks_condition:
             nearest_spot = nearest[0]
             top_docs = [d for d in self.docs if d.get("id") == nearest_spot.get("id")]
 
-        if not top_docs:
+        context_lines = []
+        if asks_condition:
+            try:
+                try:
+                    from backend.app.routes.environment import get_unesa_condition_context
+                except ImportError:
+                    from app.routes.environment import get_unesa_condition_context
+                env_ctx = get_unesa_condition_context()
+                if env_ctx:
+                    context_lines.append(f"[1] {env_ctx}")
+            except Exception:
+                pass
+
+        for d in top_docs:
+            context_lines.append(f"[{len(context_lines) + 1}] {d['text']}")
+
+        if not context_lines:
             context_block = "<konteks>\n[1] Informasi spesifik tidak ditemukan di dataset Hutan UNESA.\n</konteks>"
             return location_block, context_block
-
-        context_lines = []
-        for i, d in enumerate(top_docs, 1):
-            context_lines.append(f"[{i}] {d['text']}")
 
         context_block = "<konteks>\n" + "\n".join(context_lines) + "\n</konteks>"
         return location_block, context_block

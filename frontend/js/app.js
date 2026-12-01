@@ -832,6 +832,9 @@ class NesaApp {
             // Tampilkan HANYA marker spot yang dipilih, sembunyikan yang lain
             window.nesaMap.showSingleSpotMarker(spot.id || spot.name);
           }
+          if (window.nesa3DMap && typeof window.nesa3DMap.showSinglePOIMarker === 'function') {
+            window.nesa3DMap.showSinglePOIMarker(spot.id || spot.name);
+          }
           setTimeout(() => window.nesaMap && window.nesaMap.highlightSpot(spot.id || spot.name), 400);
           // Perbarui posisi PiP setelah pilih destinasi
           setTimeout(() => updatePipPosition(), 50);
@@ -892,7 +895,16 @@ class NesaApp {
       btnResetView.addEventListener('click', () => {
         if (window.nesaMap) {
           window.nesaMap.isAutoFollow = false;
+          window.nesaMap.hideActiveSpotMarker();
           window.nesaMap.recenterCampus();
+        }
+        if (window.nesa3DMap) {
+          if (typeof window.nesa3DMap.hideAllPOIMarkers === 'function') {
+            window.nesa3DMap.hideAllPOIMarkers();
+          }
+          if (this.currentMapView === '3d') {
+            window.nesa3DMap.resetView();
+          }
         }
         placesList && placesList.querySelectorAll('.place-row').forEach(r => r.classList.remove('is-selected'));
         this.showToast('🌿 Menampilkan seluruh kawasan Hutan UNESA');
@@ -1833,6 +1845,9 @@ class NesaApp {
       sheet.setAttribute('aria-hidden', 'false');
     }
     if (backdrop) backdrop.classList.add('is-open');
+    if (window.nesa3DMap && typeof window.nesa3DMap.setEnvironmentVisibility === 'function') {
+      window.nesa3DMap.setEnvironmentVisibility(true);
+    }
     if (!this.latestEnvData) {
       this.fetchRealtimeEnvironment(false);
     }
@@ -1846,6 +1861,9 @@ class NesaApp {
       sheet.setAttribute('aria-hidden', 'true');
     }
     if (backdrop) backdrop.classList.remove('is-open');
+    if (window.nesa3DMap && typeof window.nesa3DMap.setEnvironmentVisibility === 'function') {
+      window.nesa3DMap.setEnvironmentVisibility(false);
+    }
   }
 
   async fetchRealtimeEnvironment(forceRefresh = false) {
@@ -1959,6 +1977,10 @@ class NesaApp {
 
     if (data.crowd) {
       this.applyOccupancyData(data.crowd);
+    }
+
+    if (window.nesa3DMap && typeof window.nesa3DMap.applyEnvironment === 'function') {
+      window.nesa3DMap.applyEnvironment(data);
     }
   }
 

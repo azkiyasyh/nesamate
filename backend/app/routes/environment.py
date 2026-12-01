@@ -1,9 +1,16 @@
+import os
 import time
 from datetime import datetime, timezone, timedelta
+from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 import httpx
+from dotenv import load_dotenv
 from fastapi import APIRouter, Query
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+load_dotenv(BASE_DIR / ".env")
+load_dotenv()
 
 router = APIRouter(prefix="/api/environment", tags=["Environment"])
 
@@ -85,6 +92,75 @@ def _classify_aqi(us_aqi: Optional[int]) -> Dict[str, str]:
     if us_aqi <= 150:
         return {"label": "Kurang Sehat (Sensitif)", "tone": "warn"}
     return {"label": "Kurang Sehat", "tone": "alert"}
+
+
+def _pm25_to_us_aqi(pm25: float) -> int:
+    """Konversi konsentrasi PM2.5 (µg/m³) ke skala US AQI standar EPA."""
+    val = max(0.0, float(pm25))
+    breakpoints = [
+        (0.0, 12.0, 0, 50),
+        (12.1, 35.4, 51, 100),
+        (35.5, 55.4, 101, 150),
+        (55.5, 150.4, 151, 200),
+        (150.5, 250.4, 201, 300),
+        (250.5, 500.4, 301, 500),
+    ]
+    for c_lo, c_hi, i_lo, i_hi in breakpoints:
+        if val <= c_hi:
+            return int(round(((i_hi - i_lo) / (c_hi - c_lo)) * (val - c_lo) + i_lo))
+    return 500
+
+
+def _fetch_ussc_supabase(client: httpx.Client) -> Dict[str, Any]:
+    """Ambil data sensor USSC terbaru dari project Supabase USSC (ussc_flood_data, ussc_air_quality, ussc_vehicle_hourly)."""
+    sb_url = os.getenv("USSC_SUPABASE_URL", "").strip().rstrip("/")
+    sb_key = os.getenv("USSC_SUPABASE_KEY", "").strip()
+    if not sb_url or not sb_key:
+        return {}
+
+    headers = {"apikey": sb_key}
+    out: Dict[str, Any] = {}
+
+    try:
+        r_flood = client.get(
+            f"{sb_url}/rest/v1/ussc_flood_data",
+            params={"lokasi": "eq.lidah", "order": "id.desc", "limit": "1"},
+            headers=headers,
+        )
+        if r_flood.status_code == 200:
+            rows = r_flood.json() or []
+            if rows and isinstance(rows[0], dict):
+                out["flood"] = rows[0]
+    except Exception:
+        pass
+
+    try:
+        r_aq = client.get(
+            f"{sb_url}/rest/v1/ussc_air_quality",
+            params={"order": "id.desc", "limit": "1"},
+            headers=headers,
+        )
+        if r_aq.status_code == 200:
+            rows = r_aq.json() or []
+            if rows and isinstance(rows[0], dict):
+                out["air_quality"] = rows[0]
+    except Exception:
+        pass
+
+    try:
+        r_veh = client.get(
+            f"{sb_url}/rest/v1/ussc_vehicle_hourly",
+            params={"order": "id.desc", "limit": "1"},
+            headers=headers,
+        )
+        if r_veh.status_code == 200:
+            rows = r_veh.json() or []
+            if rows and isinstance(rows[0], dict):
+                out["vehicle_hourly"] = rows[0]
+    except Exception:
+        pass
+
+    return out
 
 
 def _build_nesa_advice(
@@ -289,16 +365,29 @@ def get_realtime_environment(refresh: bool = Query(False)):
                 aq_json = {}
 
             bmkg_info = _fetch_bmkg_lidah_wetan(client)
+            ussc_data = _fetch_ussc_supabase(client)
 
         current = w_json.get("current") or {}
         aq_current = aq_json.get("current") or {}
+        ussc_flood = ussc_data.get("flood") or {}
+        ussc_aq = ussc_data.get("air_quality") or {}
+        ussc_veh = ussc_data.get("vehicle_hourly") or {}
 
         temp_c = float(current.get("temperature_2m", 30.0))
+        if ussc_flood.get("air_temp") is not None:
+            temp_c = round(float(ussc_flood["air_temp"]), 1)
         feels_c = float(current.get("apparent_temperature", temp_c + 2.0))
+        if ussc_flood.get("air_temp") is not None and feels_c < temp_c:
+            feels_c = round(temp_c + 1.5, 1)
+
         humidity = int(round(float(current.get("relative_humidity_2m", 72))))
         is_day = bool(current.get("is_day", 1))
         weather_code = int(current.get("weather_code", 1))
         rain_mm = float(current.get("precipitation") or current.get("rain") or 0.0)
+        if ussc_flood.get("rain_intensity") is not None:
+            sensor_rain = float(ussc_flood["rain_intensity"])
+            if sensor_rain > 0:
+                rain_mm = max(rain_mm, sensor_rain)
         cloud_cover = int(round(float(current.get("cloud_cover", 40))))
         wind_kmh = round(float(current.get("wind_speed_10m", 8.0)), 1)
         wind_deg = current.get("wind_direction_10m")
@@ -323,15 +412,43 @@ def get_realtime_environment(refresh: bool = Query(False)):
         if not is_day:
             uv_index = 0.0
 
-        us_aqi_raw = aq_current.get("us_aqi")
-        us_aqi = int(round(float(us_aqi_raw))) if us_aqi_raw is not None else 42
-        pm2_5_raw = aq_current.get("pm2_5")
-        pm2_5 = round(float(pm2_5_raw), 1) if pm2_5_raw is not None else 10.5
+        if ussc_aq.get("pm02") is not None:
+            pm2_5 = round(float(ussc_aq["pm02"]), 1)
+            us_aqi = _pm25_to_us_aqi(pm2_5)
+        else:
+            us_aqi_raw = aq_current.get("us_aqi")
+            us_aqi = int(round(float(us_aqi_raw))) if us_aqi_raw is not None else 42
+            pm2_5_raw = aq_current.get("pm2_5")
+            pm2_5 = round(float(pm2_5_raw), 1) if pm2_5_raw is not None else 10.5
+
+        bmkg_desc = (bmkg_info or {}).get("weather_desc")
+        sensor_rain_raw = ussc_flood.get("rain_intensity")
+
+        # Selaraskan status hujan & kode cuaca dengan Sensor Lapangan USSC + BMKG resmi Lidah Wetan
+        if sensor_rain_raw is not None and float(sensor_rain_raw) > 0:
+            rain_mm = max(rain_mm, float(sensor_rain_raw))
+            if weather_code < 51:
+                weather_code = 61
+        elif bmkg_desc and (sensor_rain_raw is None or float(sensor_rain_raw) == 0):
+            bmkg_lower = bmkg_desc.lower()
+            if not any(w in bmkg_lower for w in ("hujan", "gerimis", "petir", "badai")):
+                rain_mm = 0.0
+                if "cerah berawan" in bmkg_lower:
+                    weather_code = 1
+                elif "cerah" in bmkg_lower:
+                    weather_code = 0
+                elif "mendung" in bmkg_lower or "berawan tebal" in bmkg_lower:
+                    weather_code = 3
+                elif "berawan" in bmkg_lower:
+                    weather_code = 2
+                elif "kabut" in bmkg_lower:
+                    weather_code = 45
 
         weather_label, weather_icon = _map_wmo_weather(weather_code, is_day=is_day)
-        # Perkaya deskripsi cuaca dengan istilah resmi BMKG bila selaras & tersedia
-        bmkg_desc = (bmkg_info or {}).get("weather_desc")
-        source_label = "Open-Meteo • BMKG Lidah Wetan" if bmkg_info else "Open-Meteo Satelit & Stasiun"
+        if ussc_data:
+            source_label = "Sensor USSC UNESA • BMKG Lidah Wetan" if bmkg_info else "Sensor USSC UNESA (Lidah Wetan)"
+        else:
+            source_label = "Open-Meteo • BMKG Lidah Wetan" if bmkg_info else "Open-Meteo Satelit & Stasiun"
 
         uv_meta = _classify_uv(uv_index)
         aqi_meta = _classify_aqi(us_aqi)
@@ -391,6 +508,19 @@ def get_realtime_environment(refresh: bool = Query(False)):
             },
             "comfort_badge": comfort_badge,
             "nesa_advice": nesa_advice,
+            "unesa_sensors": {
+                "flood_status": ussc_flood.get("status"),
+                "water_level_cm": ussc_flood.get("water_level"),
+                "soil_moisture_pct": ussc_flood.get("soil_moisture"),
+                "rain_intensity": ussc_flood.get("rain_intensity"),
+                "co2_ppm": ussc_aq.get("co2"),
+                "pm10": ussc_aq.get("pm10"),
+                "tvoc_index": ussc_aq.get("tvoc_index"),
+                "nox_index": ussc_aq.get("nox_index"),
+                "vehicle_total_delta": ussc_veh.get("total_delta"),
+                "flood_timestamp": ussc_flood.get("timestamp"),
+                "air_quality_timestamp": ussc_aq.get("timestamp"),
+            },
         }
 
         _CACHE["data"] = result
@@ -447,3 +577,52 @@ def get_realtime_environment(refresh: bool = Query(False)):
             "nesa_advice": "Suasana Hutan UNESA teduh di bawah pepohonan rimbun. Jangan lupa bawa air minum saat berkeliling ya!",
         }
         return {**fallback_res, "crowd": _get_crowd_snapshot(force=False)}
+
+
+
+def get_unesa_condition_context() -> str:
+    """
+    Ringkasan kondisi realtime UNESA Lidah Wetan (Sensor USSC UNESA + Cuaca + Keramaian)
+    untuk disuntikkan ke <konteks> saat pengguna bertanya tentang kondisi di UNESA.
+    """
+    data = get_realtime_environment(refresh=False)
+    weather = (data.get("weather") or {}).get("label", "Cerah Berawan")
+    temp = (data.get("temperature") or {}).get("current_c", 30)
+    canopy = (data.get("temperature") or {}).get("canopy_estimate_c", temp)
+    hum = data.get("humidity_pct", 70)
+    rain_mm = (data.get("precipitation") or {}).get("rain_mm", 0.0)
+    rain_prob = (data.get("precipitation") or {}).get("probability_pct", 15)
+    wind_kmh = (data.get("wind") or {}).get("speed_kmh", 8)
+    uv_idx = (data.get("uv") or {}).get("index", 0)
+    uv_lvl = (data.get("uv") or {}).get("level", "Sedang")
+    aqi = (data.get("air_quality") or {}).get("us_aqi", 50)
+    aqi_label = (data.get("air_quality") or {}).get("label", "Baik")
+    pm25 = (data.get("air_quality") or {}).get("pm2_5", 12)
+    advice = data.get("nesa_advice", "")
+
+    sensors = data.get("unesa_sensors") or {}
+    flood_status = sensors.get("flood_status")
+    water_level = sensors.get("water_level_cm")
+    soil_moisture = sensors.get("soil_moisture_pct")
+    co2 = sensors.get("co2_ppm")
+
+    crowd = data.get("crowd") or {}
+    active_park = crowd.get("active_visitors_in_park", 0)
+    today_park = crowd.get("total_visitors_today", 0)
+
+    parts = [
+        f"Kondisi realtime Hutan UNESA Lidah Wetan (diperbarui {data.get('updated_at', 'baru saja')}, sumber: {data.get('source', 'Sensor USSC UNESA')}):",
+        f"Cuaca {weather}, suhu udara {temp} derajat Celcius (estimasi di bawah pohon rindang sekitar {canopy} derajat), kelembapan udara {hum} persen, angin {wind_kmh} km/jam, indeks UV {uv_idx} ({uv_lvl}), peluang hujan {rain_prob} persen (curah hujan {rain_mm} mm).",
+        f"Kualitas udara tercatat US AQI {aqi} ({aqi_label}) dengan PM2.5 {pm25} mikrogram/m3"
+        + (f" dan CO2 {co2} ppm." if co2 is not None else "."),
+    ]
+    if flood_status:
+        parts.append(
+            f"Sensor monitoring hidrologi Lidah Wetan berstatus {flood_status}"
+            + (f" dengan tinggi muka air {water_level} cm" if water_level is not None else "")
+            + (f" dan kelembapan tanah {soil_moisture} persen." if soil_moisture is not None else ".")
+        )
+    parts.append(
+        f"Keramaian kawasan saat ini: {active_park} pengunjung aktif di lokasi dan total {today_park} pengunjung hari ini. Saran: {advice}"
+    )
+    return " ".join(parts)

@@ -15,6 +15,7 @@ ENV/
 
 # Documentation (local only)
 docs/
+backend/data/ussc_data_api_documentation.md
 
 # Python cache & compiled files
 __pycache__/
