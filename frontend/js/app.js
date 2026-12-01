@@ -475,12 +475,52 @@ class NesaApp {
 
     // Sinkronkan riwayat pos dari Supabase saat pertama kali dibuka & setiap kali tab kembali aktif dari web pos
     this.syncChallengeProgressFromServer();
+    this.handleDeepLinkReturn();
     window.addEventListener('focus', () => this.syncChallengeProgressFromServer());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') {
         this.syncChallengeProgressFromServer();
       }
     });
+  }
+
+  /**
+   * Jika user kembali dari web pos dengan ?screen=challenge (dan sudah punya sesi login),
+   * langsung arahkan ke layar Mode Berpetualang tanpa kembali ke halaman login awal.
+   */
+  handleDeepLinkReturn() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const targetScreen = (params.get('screen') || params.get('mode') || '').toLowerCase();
+      const isChallengeHash = window.location.hash === '#challenge';
+
+      if (targetScreen === 'challenge' || isChallengeHash) {
+        const hasAuth = Boolean(localStorage.getItem('nesamate_auth_user') || localStorage.getItem('nesamate_visitor_id'));
+        if (hasAuth) {
+          this.challengeState.isInIntro = false;
+          if (!this.sessionId) {
+            const val = this.userName || localStorage.getItem('nesamate_user_name') || 'Teman';
+            fetch(`${API_BASE_URL}/session`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ user_name: val })
+            }).then(r => r.json()).then(s => {
+              if (s && s.session_id) {
+                this.sessionId = s.session_id;
+                localStorage.setItem('nesamate_session_id', s.session_id);
+              }
+            }).catch(() => {});
+          }
+          this.showScreen('screen-challenge-mode');
+          this.restoreChallengeMainUI();
+        }
+        if (window.history && typeof window.history.replaceState === 'function') {
+          window.history.replaceState({}, document.title, window.location.pathname);
+        }
+      }
+    } catch (err) {
+      // Abaikan
+    }
   }
 
   setAvatarState(state) {
