@@ -38,6 +38,7 @@ class Nesa3DMapManager {
     this.starField = null;
     this.cloudGroup = null;
     this.clouds = [];
+    this.animatedAnimals = [];
     this.sensorBeacon = null;
     this.pendingEnvData = null;
     this.showEnvVisualization = false;
@@ -323,10 +324,9 @@ class Nesa3DMapManager {
 
     const loader = new THREE.GLTFLoader();
 
-    // Path asset sebenarnya di dalam project website
-    // Gunakan URL encoding yang aman untuk spasi
-    const assetPath = 'assets/3d%20maps.glb';
-    const fallbackPath = 'assets/3d maps.glb';
+    // Path asset sebenarnya di dalam project website (cache-busted untuk asset 3D terbaru)
+    const assetPath = 'assets/3d%20maps.glb?v=2.1.0';
+    const fallbackPath = 'assets/3d maps.glb?v=2.1.0';
 
     const loadAttempt = (path) => {
       loader.load(
@@ -353,8 +353,23 @@ class Nesa3DMapManager {
           this.model.position.y = -box.min.y; // Letakkan dasar tanah di Y = 0
           this.model.position.z = -center.z;
 
-          // Tingkatkan material dan ketajaman permukaan
+          // Tingkatkan material dan ketajaman permukaan + deteksi objek hewan untuk animasi gerak tipis
+          this.animatedAnimals = [];
+          const animalPattern = /^(rusa|bebek|angsa|ayam|merak)\d/i;
           this.model.traverse((child) => {
+            if (child.name && animalPattern.test(child.name)) {
+              const lower = child.name.toLowerCase();
+              const isWater = lower.startsWith('bebek') || lower.startsWith('angsa');
+              this.animatedAnimals.push({
+                obj: child,
+                kind: isWater ? 'water' : 'land',
+                basePos: child.position.clone(),
+                baseRotY: child.rotation.y,
+                phase: Math.random() * Math.PI * 2,
+                speed: isWater ? (0.45 + Math.random() * 0.25) : (0.55 + Math.random() * 0.35),
+                radius: isWater ? 0.35 : 0.24
+              });
+            }
             if (child.isMesh) {
               child.castShadow = true;
               child.receiveShadow = true;
@@ -363,6 +378,7 @@ class Nesa3DMapManager {
               }
             }
           });
+          console.log(`[Nesa3D] Terdeteksi ${this.animatedAnimals.length} objek hewan untuk animasi halus.`);
 
           this.modelGroup.add(this.model);
 
@@ -1210,6 +1226,26 @@ class Nesa3DMapManager {
           c.mesh.position.x += c.speed * delta;
           if (c.mesh.position.x > 135) {
             c.mesh.position.x = -135;
+          }
+        });
+      }
+
+      // 3f. Animasi gerak tipis-tipis untuk objek hewan (rusa, bebek, angsa, ayam, merak)
+      if (this.animatedAnimals && this.animatedAnimals.length > 0) {
+        this.animatedAnimals.forEach((a) => {
+          const t = elapsed * a.speed + a.phase;
+          if (a.kind === 'water') {
+            // Mengapung & berenang melingkar lembut di air
+            a.obj.position.x = a.basePos.x + Math.sin(t) * a.radius;
+            a.obj.position.z = a.basePos.z + Math.cos(t * 0.8) * a.radius;
+            a.obj.position.y = a.basePos.y + Math.sin(elapsed * 2.2 + a.phase) * 0.05;
+            a.obj.rotation.y = a.baseRotY + Math.sin(t * 0.7) * 0.35;
+          } else {
+            // Bergerak & menoleh pelan di area kandang/darat
+            a.obj.position.x = a.basePos.x + Math.sin(t) * a.radius;
+            a.obj.position.z = a.basePos.z + Math.sin(t * 0.65) * (a.radius * 0.7);
+            a.obj.position.y = a.basePos.y + Math.abs(Math.sin(elapsed * 2.8 + a.phase)) * 0.035;
+            a.obj.rotation.y = a.baseRotY + Math.sin(t * 0.9) * 0.28;
           }
         });
       }
