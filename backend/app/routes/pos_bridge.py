@@ -67,7 +67,10 @@ def _authenticate_pos(x_pos_key: Optional[str]) -> int:
 def _append_token_query(external_url: Optional[str], token: str) -> Optional[str]:
     if not external_url:
         return None
-    parsed = urlparse(external_url)
+    clean_url = external_url.strip()
+    if not clean_url.lower().startswith(("http://", "https://")):
+        clean_url = "https://" + clean_url.lstrip("/")
+    parsed = urlparse(clean_url)
     query = dict(parse_qsl(parsed.query))
     query["t"] = token
     return urlunparse(parsed._replace(query=urlencode(query)))
@@ -410,3 +413,20 @@ def get_posts_occupancy(window_minutes: int = 20):
         return supabase_service.get_park_and_posts_occupancy(active_window_minutes=window_minutes)
     except Exception as err:
         raise HTTPException(status_code=500, detail=f"Gagal memuat statistik keramaian pos: {err}") from err
+
+
+@router.get("/pos/bootstrap")
+def get_pos_bootstrap(x_pos_key: Optional[str] = Header(default=None)):
+    """
+    Remote Config terpusat untuk web pos (wajib header x-pos-key).
+    Mengembalikan info pos & konfigurasi Supabase publik dari server NesaMate
+    agar saat client mengganti database di setup.html, web pos otomatis ikut menyesuaikan.
+    """
+    pos_id = _authenticate_pos(x_pos_key)
+    post = supabase_service.get_post(pos_id)
+    return {
+        "post_id": pos_id,
+        "post_name": post.get("name") if post else f"Pos {pos_id}",
+        "supabase_url": os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
+        "supabase_anon_key": os.getenv("SUPABASE_ANON_KEY", "").strip(),
+    }

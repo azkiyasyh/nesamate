@@ -22,6 +22,7 @@ try:
     from backend.app.routes.pos_bridge import router as pos_bridge_router
     from backend.app.routes.tracking import router as tracking_router
     from backend.app.routes.environment import router as environment_router
+    from backend.app.routes.setup import router as setup_router
 except ImportError:
     from app.routes.chat import router as chat_router
     from app.routes.challenge import router as challenge_router
@@ -29,6 +30,7 @@ except ImportError:
     from app.routes.pos_bridge import router as pos_bridge_router
     from app.routes.tracking import router as tracking_router
     from app.routes.environment import router as environment_router
+    from app.routes.setup import router as setup_router
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 FRONTEND_DIR = BASE_DIR.parent / "frontend"
@@ -54,6 +56,7 @@ app.include_router(data_router)
 app.include_router(pos_bridge_router)
 app.include_router(tracking_router)
 app.include_router(environment_router)
+app.include_router(setup_router)
 
 
 @app.get("/api/health")

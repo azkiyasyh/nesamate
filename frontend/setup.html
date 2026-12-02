@@ -1,0 +1,902 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NesaMate — Setup Konfigurasi (.env Wizard)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --primary: #1e3b2f;
+      --secondary: #2d5342;
+      --cream: #faf7f0;
+      --card: #ffffff;
+      --gold: #c8b48a;
+      --border: #dfd6c3;
+      --muted: #5a6d62;
+      --ok-bg: #dcfce7;
+      --ok-fg: #166534;
+      --warn-bg: #fef3c7;
+      --warn-fg: #92400e;
+      --err-bg: #fee2e2;
+      --err-fg: #991b1b;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      background: linear-gradient(160deg, #162b22 0%, #1e3b2f 45%, #264738 100%);
+      color: var(--primary);
+      min-height: 100vh;
+      padding: 24px 16px 48px;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .hero-card {
+      background: var(--cream);
+      border: 2px solid var(--gold);
+      border-radius: 22px;
+      padding: 22px 24px;
+      box-shadow: 0 18px 40px rgba(0, 0, 0, 0.28);
+    }
+
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--primary);
+      color: var(--cream);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 800;
+    }
+
+    .runtime-chip {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(30, 59, 47, 0.1);
+      color: var(--primary);
+    }
+
+    h1 {
+      margin: 10px 0 6px;
+      font-size: 22px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+
+    .subtitle {
+      margin: 0;
+      font-size: 13.5px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+
+    .section-card {
+      background: var(--cream);
+      border: 1.5px solid var(--border);
+      border-radius: 20px;
+      padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
+    }
+
+    .section-title {
+      margin: 0 0 14px;
+      font-size: 15px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: var(--primary);
+    }
+
+    .fields-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+    }
+
+    .field-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .field-label {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    .field-status {
+      font-size: 10.5px;
+      font-weight: 800;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: #f1f5f9;
+      color: #475569;
+    }
+    .field-status.is-set { background: var(--ok-bg); color: var(--ok-fg); }
+    .field-status.is-missing { background: var(--warn-bg); color: var(--warn-fg); }
+
+    .field-desc {
+      font-size: 12px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+
+    .input-row {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .field-input, .field-select {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid #d5ccb8;
+      background: #fdfcf9;
+      color: var(--primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 13px;
+      outline: none;
+      width: 100%;
+    }
+    .field-input:focus, .field-select:focus {
+      border-color: var(--primary);
+      background: #ffffff;
+    }
+
+    .btn-mini {
+      padding: 9px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #f3efe4;
+      color: var(--primary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-mini:hover { background: #e8e1d0; }
+
+    .actions-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .btn-action {
+      flex: 1 1 170px;
+      padding: 12px 16px;
+      border-radius: 999px;
+      border: 1.5px solid var(--primary);
+      background: var(--card);
+      color: var(--primary);
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn-action:active { transform: scale(0.98); }
+    .btn-action:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--primary);
+      color: var(--cream);
+    }
+
+    .test-results {
+      margin-top: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .test-results.is-visible { display: flex; }
+
+    .test-item {
+      padding: 10px 12px;
+      border-radius: 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+    }
+    .test-item.is-ok { background: var(--ok-bg); color: var(--ok-fg); }
+    .test-item.is-fail { background: var(--err-bg); color: var(--err-fg); }
+
+    .status-banner {
+      display: none;
+      padding: 11px 14px;
+      border-radius: 12px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 10px;
+    }
+    .status-banner.is-ok { display: block; background: var(--ok-bg); color: var(--ok-fg); }
+    .status-banner.is-err { display: block; background: var(--err-bg); color: var(--err-fg); }
+
+    details.vercel-box {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px 14px;
+    }
+    details.vercel-box summary {
+      cursor: pointer;
+      font-size: 13.5px;
+      font-weight: 800;
+      color: var(--primary);
+    }
+    .vercel-inner {
+      margin-top: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .back-link {
+      color: var(--cream);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      opacity: 0.9;
+    }
+    .back-link:hover { opacity: 1; text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <a href="/" class="back-link">← Kembali ke Aplikasi NesaMate</a>
+
+    <div class="hero-card">
+      <div class="hero-top">
+        <span class="badge-pill">🦌 NesaMate Setup Wizard</span>
+        <span id="runtime-mode-chip" class="runtime-chip">Memeriksa server...</span>
+      </div>
+      <h1>Konfigurasi Environment (.env)</h1>
+      <p class="subtitle">
+        Gunakan halaman ini saat memindahkan atau menyerahkan proyek NesaMate ke akun baru. Isi API key di bawah, uji koneksinya, lalu simpan ke lokal atau salin ke Environment Variables Vercel.
+      </p>
+    </div>
+
+    <!-- 1. AI & Aplikasi -->
+    <div class="section-card">
+      <h2 class="section-title">🤖 1. AI &amp; Pengaturan Dasar</h2>
+      <div class="fields-grid">
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">GEMINI_API_KEY</span>
+            <span id="st-GEMINI_API_KEY" class="field-status">Mengecek...</span>
+          </div>
+          <div class="field-desc">API Key dari Google AI Studio untuk kecerdasan percakapan Nesa.</div>
+          <div class="input-row">
+            <input id="in-GEMINI_API_KEY" type="password" class="field-input" placeholder="AIzaSy..." autocomplete="off" />
+            <button type="button" class="btn-mini" onclick="toggleVis('in-GEMINI_API_KEY', this)">Lihat</button>
+          </div>
+        </div>
+
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">GEMINI_MODEL</span>
+            <span id="st-GEMINI_MODEL" class="field-status">Opsional</span>
+          </div>
+          <div class="field-desc">Model Gemini yang digunakan (direkomendasikan gemini-flash-lite-latest agar cepat).</div>
+          <input id="in-GEMINI_MODEL" type="text" class="field-input" value="gemini-flash-lite-latest" />
+        </div>
+
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">ADMIN_PIN</span>
+            <span id="st-ADMIN_PIN" class="field-status">Mengecek...</span>
+          </div>
+          <div class="field-desc">PIN admin untuk generator kode tantangan pos.</div>
+          <input id="in-ADMIN_PIN" type="text" class="field-input" value="1234" />
+        </div>
+
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">ENVIRONMENT</span>
+            <span id="st-ENVIRONMENT" class="field-status">Opsional</span>
+          </div>
+          <select id="in-ENVIRONMENT" class="field-select">
+            <option value="production">production (Vercel / Online)</option>
+            <option value="development">development (Lokal)</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2. Supabase Utama -->
+    <div class="section-card">
+      <h2 class="section-title">🗄️ 2. Database Utama (Supabase NesaMate)</h2>
+      <div class="fields-grid">
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">SUPABASE_URL</span>
+            <span id="st-SUPABASE_URL" class="field-status">Mengecek...</span>
+          </div>
+          <div class="field-desc">Project URL dari Supabase Dashboard → Project Settings → API.</div>
+          <input id="in-SUPABASE_URL" type="url" class="field-input" placeholder="https://xxxx.supabase.co" />
+        </div>
+
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">SUPABASE_ANON_KEY</span>
+            <span id="st-SUPABASE_ANON_KEY" class="field-status">Mengecek...</span>
+          </div>
+          <div class="field-desc">Publishable / Anon Key (sb_publishable_...) untuk Login Google OAuth &amp; akses baca.</div>
+          <input id="in-SUPABASE_ANON_KEY" type="text" class="field-input" placeholder="sb_publishable_..." />
+        </div>
+
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">SUPABASE_SERVICE_ROLE_KEY</span>
+            <span id="st-SUPABASE_SERVICE_ROLE_KEY" class="field-status">Mengecek...</span>
+          </div>
+          <div class="field-desc">Secret / Service Role Key (sb_secret_... atau eyJ...) khusus backend server.</div>
+          <div class="input-row">
+            <input id="in-SUPABASE_SERVICE_ROLE_KEY" type="password" class="field-input" placeholder="sb_secret_... / eyJ..." autocomplete="off" />
+            <button type="button" class="btn-mini" onclick="toggleVis('in-SUPABASE_SERVICE_ROLE_KEY', this)">Lihat</button>
+          </div>
+        </div>
+
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">POS_JWT_SECRET</span>
+            <span id="st-POS_JWT_SECRET" class="field-status">Mengecek...</span>
+          </div>
+          <div class="field-desc">Kunci rahasia acak untuk menandatangani tiket JWT 5 menit saat pengunjung masuk ke web pos.</div>
+          <div class="input-row">
+            <input id="in-POS_JWT_SECRET" type="password" class="field-input" placeholder="Klik Generate untuk membuat kunci acak..." autocomplete="off" />
+            <button type="button" class="btn-mini" onclick="toggleVis('in-POS_JWT_SECRET', this)">Lihat</button>
+            <button type="button" class="btn-mini" onclick="generateJwtSecret()">🎲 Generate</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Sensor USSC (Opsional) -->
+    <div class="section-card">
+      <h2 class="section-title">🌿 3. Sensor Lingkungan USSC (Opsional)</h2>
+      <div class="fields-grid">
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">USSC_SUPABASE_URL</span>
+            <span id="st-USSC_SUPABASE_URL" class="field-status">Opsional</span>
+          </div>
+          <div class="field-desc">URL Supabase sensor IoT USSC. Jika kosong, NesaMate otomatis memakai Open-Meteo + BMKG.</div>
+          <input id="in-USSC_SUPABASE_URL" type="url" class="field-input" placeholder="https://xxxx.supabase.co (opsional)" />
+        </div>
+
+        <div class="field-box">
+          <div class="field-header">
+            <span class="field-label">USSC_SUPABASE_KEY</span>
+            <span id="st-USSC_SUPABASE_KEY" class="field-status">Opsional</span>
+          </div>
+          <div class="field-desc">Publishable key read-only untuk membaca tabel sensor USSC.</div>
+          <input id="in-USSC_SUPABASE_KEY" type="text" class="field-input" placeholder="sb_publishable_... (opsional)" />
+        </div>
+      </div>
+    </div>
+
+    <!-- 4. URL Web Pos Pameran (Pos 1-6) -->
+    <div class="section-card">
+      <h2 class="section-title">🎯 4. URL Web Pos Pameran (Pos 1–6)</h2>
+      <div class="field-desc" style="margin-bottom: 12px;">
+        Semua URL pos dan kunci integrasi dikelola terpusat di sini. Client tidak perlu membuka database Supabase untuk mengganti link web masing-masing pos.
+      </div>
+      <div id="setup-posts-grid" class="fields-grid">
+        <div class="field-box"><div class="field-desc">Memuat daftar pos dari Supabase...</div></div>
+      </div>
+      <div class="input-row" style="margin-top: 12px;">
+        <button id="btn-save-posts" type="button" class="btn-action btn-primary" onclick="saveSetupPosts()">💾 Simpan URL Pos</button>
+      </div>
+      <div id="posts-banner" class="status-banner"></div>
+    </div>
+
+    <!-- 5. Aksi Simpan & Ekspor -->
+    <div class="section-card">
+      <h2 class="section-title">🚀 5. Tes, Simpan &amp; Deploy</h2>
+
+      <div class="actions-bar">
+        <button id="btn-test-conn" type="button" class="btn-action" onclick="testConnections()">🔌 Test Koneksi</button>
+        <button id="btn-copy-env" type="button" class="btn-action" onclick="copyEnvText()">📋 Copy Format .env</button>
+        <button id="btn-download-env" type="button" class="btn-action" onclick="downloadEnvFile()">⬇️ Download .env</button>
+        <button id="btn-save-local" type="button" class="btn-action btn-primary" onclick="saveLocalEnv()">💾 Simpan ke backend/.env</button>
+      </div>
+
+      <div id="test-results" class="test-results"></div>
+      <div id="action-banner" class="status-banner"></div>
+
+      <details class="vercel-box" style="margin-top: 14px;">
+        <summary>☁️ Opsional: Kirim Otomatis ke Vercel Project Baru via API</summary>
+        <div class="vercel-inner">
+          <div class="field-desc">
+            Jika client sudah punya akun Vercel &amp; project NesaMate, buat token di <b>Vercel → Account Settings → Tokens</b> lalu isi di bawah untuk mengunggah seluruh Environment Variables sekaligus.
+          </div>
+          <input id="in-VERCEL_TOKEN" type="password" class="field-input" placeholder="Vercel API Token..." autocomplete="off" />
+          <input id="in-VERCEL_PROJECT" type="text" class="field-input" placeholder="Nama / ID Project Vercel (contoh: nesamate-client)" />
+          <input id="in-VERCEL_TEAM" type="text" class="field-input" placeholder="Team ID (opsional, kosongkan jika akun personal)" />
+          <button id="btn-push-vercel" type="button" class="btn-action btn-primary" onclick="pushToVercel()">
+            ☁️ Kirim Environment ke Vercel
+          </button>
+        </div>
+      </details>
+    </div>
+
+    <!-- 6. Kontrol Quest Pengunjung (Batalkan / Tandai Selesai / Reset Pos) -->
+    <div class="section-card">
+      <h2 class="section-title">🛡️ 6. Kontrol Quest Pengunjung (Batalkan / Reset Pos)</h2>
+      <div class="field-desc" style="margin-bottom: 12px;">
+        Admin dapat langsung membatalkan status pos tertentu, menandai selesai manual, atau mereset seluruh progres quest pengunjung tanpa PIN tambahan.
+      </div>
+      <div class="input-row" style="margin-bottom: 12px;">
+        <button id="btn-load-quests" type="button" class="btn-action" onclick="loadAdminVisitorsProgress()" style="max-width: 240px;">🔄 Muat Daftar Pengunjung</button>
+      </div>
+      <div id="admin-quests-list" class="fields-grid">
+        <div class="field-box"><div class="field-desc">Memuat daftar pengunjung...</div></div>
+      </div>
+      <div id="quest-admin-banner" class="status-banner"></div>
+    </div>
+  </div>
+
+  <script>
+    const API_BASE = (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')
+      ? 'http://127.0.0.1:8000/api'
+      : '/api';
+
+    const ENV_KEYS = [
+      'GEMINI_API_KEY',
+      'GEMINI_MODEL',
+      'ADMIN_PIN',
+      'ENVIRONMENT',
+      'SUPABASE_URL',
+      'SUPABASE_ANON_KEY',
+      'SUPABASE_SERVICE_ROLE_KEY',
+      'POS_JWT_SECRET',
+      'USSC_SUPABASE_URL',
+      'USSC_SUPABASE_KEY'
+    ];
+
+    function toggleVis(inputId, btn) {
+      const el = document.getElementById(inputId);
+      if (!el) return;
+      const isPass = el.type === 'password';
+      el.type = isPass ? 'text' : 'password';
+      btn.textContent = isPass ? 'Sembunyi' : 'Lihat';
+    }
+
+    function generateJwtSecret() {
+      const bytes = new Uint8Array(32);
+      window.crypto.getRandomValues(bytes);
+      const hex = Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
+      const el = document.getElementById('in-POS_JWT_SECRET');
+      if (el) {
+        el.value = hex;
+        el.type = 'text';
+      }
+      showBanner('Kunci acak POS_JWT_SECRET berhasil dibuat!', true);
+    }
+
+    function collectValues() {
+      const out = { HOST: '0.0.0.0', PORT: '8000' };
+      ENV_KEYS.forEach(k => {
+        const el = document.getElementById(`in-${k}`);
+        if (el && el.value.trim()) {
+          out[k] = el.value.trim();
+        }
+      });
+      return out;
+    }
+
+    function buildEnvString() {
+      const vals = collectValues();
+      const ordered = [
+        'GEMINI_API_KEY', 'GEMINI_MODEL', 'ADMIN_PIN', 'HOST', 'PORT', 'ENVIRONMENT',
+        'SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY', 'POS_JWT_SECRET',
+        'USSC_SUPABASE_URL', 'USSC_SUPABASE_KEY'
+      ];
+      return ordered
+        .filter(k => vals[k] !== undefined && vals[k] !== '')
+        .map(k => `${k}=${vals[k]}`)
+        .join('\n') + '\n';
+    }
+
+    function showBanner(msg, ok = true) {
+      const el = document.getElementById('action-banner');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = `status-banner ${ok ? 'is-ok' : 'is-err'}`;
+    }
+
+    async function loadSetupStatus() {
+      try {
+        const res = await fetch(`${API_BASE}/setup/status`);
+        if (!res.ok) return;
+        const data = await res.json();
+
+        const chip = document.getElementById('runtime-mode-chip');
+        const saveLocalBtn = document.getElementById('btn-save-local');
+        if (chip) {
+          chip.textContent = data.is_vercel ? '☁️ Mode Online (Vercel)' : '💻 Mode Lokal';
+        }
+        if (saveLocalBtn && !data.can_save_local) {
+          saveLocalBtn.disabled = true;
+          saveLocalBtn.title = 'Simpan file lokal hanya tersedia saat dijalankan di localhost.';
+        }
+
+        const cfg = data.configured || {};
+        ENV_KEYS.forEach(k => {
+          const st = document.getElementById(`st-${k}`);
+          if (!st) return;
+          if (cfg[k]) {
+            st.textContent = '✓ Sudah Terpasang';
+            st.className = 'field-status is-set';
+          } else if (k.startsWith('USSC_') || k === 'GEMINI_MODEL' || k === 'ENVIRONMENT') {
+            st.textContent = 'Opsional';
+            st.className = 'field-status';
+          } else {
+            st.textContent = 'Belum Diisi';
+            st.className = 'field-status is-missing';
+          }
+        });
+      } catch (err) {
+        const chip = document.getElementById('runtime-mode-chip');
+        if (chip) chip.textContent = '⚠️ Server tidak terjangkau';
+      }
+    }
+
+    async function testConnections() {
+      const btn = document.getElementById('btn-test-conn');
+      const box = document.getElementById('test-results');
+      btn.disabled = true;
+      btn.textContent = '⏳ Menguji...';
+
+      try {
+        const res = await fetch(`${API_BASE}/setup/test-connections`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values: collectValues() })
+        });
+        const data = await res.json();
+        const r = data.results || {};
+        const items = [
+          { label: 'Gemini AI', ...r.gemini },
+          { label: 'Supabase Utama', ...r.supabase },
+          { label: 'Sensor USSC', ...r.ussc }
+        ];
+        box.innerHTML = items.map(it => `
+          <div class="test-item ${it.ok ? 'is-ok' : 'is-fail'}">
+            <span>${it.ok ? '✅' : '❌'} <b>${it.label}:</b> ${it.message || '-'}</span>
+          </div>
+        `).join('');
+        box.classList.add('is-visible');
+      } catch (err) {
+        showBanner(`Gagal menguji koneksi: ${err.message}`, false);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '🔌 Test Koneksi';
+      }
+    }
+
+    async function copyEnvText() {
+      const text = buildEnvString();
+      try {
+        await navigator.clipboard.writeText(text);
+        showBanner('Format .env disalin ke clipboard! Tinggal paste ke Vercel → Environment Variables.', true);
+      } catch (err) {
+        showBanner('Gagal menyalin otomatis. Gunakan tombol Download .env.', false);
+      }
+    }
+
+    function downloadEnvFile() {
+      const text = buildEnvString();
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = '.env';
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showBanner('File .env berhasil diunduh!', true);
+    }
+
+    async function saveLocalEnv() {
+      const btn = document.getElementById('btn-save-local');
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/setup/save-local`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ values: collectValues() })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.detail || 'Gagal menyimpan file .env lokal.', false);
+          return;
+        }
+        showBanner(data.message || 'Berhasil menyimpan backend/.env!', true);
+        loadSetupStatus();
+      } catch (err) {
+        showBanner(`Gagal menghubungi server: ${err.message}`, false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function pushToVercel() {
+      const btn = document.getElementById('btn-push-vercel');
+      const token = (document.getElementById('in-VERCEL_TOKEN')?.value || '').trim();
+      const project = (document.getElementById('in-VERCEL_PROJECT')?.value || '').trim();
+      const team = (document.getElementById('in-VERCEL_TEAM')?.value || '').trim();
+
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/setup/push-vercel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            vercel_token: token,
+            project_id: project,
+            team_id: team || null,
+            values: collectValues()
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showBanner(data.detail || 'Gagal mengirim ke Vercel API.', false);
+          return;
+        }
+        showBanner(data.message || 'Berhasil dikirim ke Vercel!', true);
+      } catch (err) {
+        showBanner(`Gagal menghubungi server: ${err.message}`, false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    function normalizePosUrl(raw) {
+      let val = String(raw || '').trim();
+      if (!val) return '';
+      if (/^http:\/\//i.test(val) && !/^http:\/\/(localhost|127\.0\.0\.1)(:|\/|$)/i.test(val)) {
+        val = val.replace(/^http:\/\//i, 'https://');
+      } else if (!/^https?:\/\//i.test(val)) {
+        val = 'https://' + val.replace(/^\/+/, '');
+      }
+      return val;
+    }
+
+    async function loadSetupPosts() {
+      const grid = document.getElementById('setup-posts-grid');
+      if (!grid) return;
+      try {
+        const res = await fetch(`${API_BASE}/setup/posts`);
+        if (!res.ok) {
+          grid.innerHTML = `<div class="field-box"><div class="field-desc">Endpoint <code>/api/setup/posts</code> belum aktif (HTTP ${res.status}). Pastikan server backend lokal (<code>uvicorn</code>) sudah di-restart.</div></div>`;
+          return;
+        }
+        const data = await res.json();
+        const posts = Array.isArray(data.posts) ? data.posts : [];
+        if (!data.configured || posts.length === 0) {
+          grid.innerHTML = '<div class="field-box"><div class="field-desc">Isi &amp; simpan Supabase terlebih dahulu agar daftar Pos 1–6 termuat.</div></div>';
+          return;
+        }
+        grid.innerHTML = posts.map(p => `
+          <div class="field-box">
+            <div class="field-header">
+              <span class="field-label">${p.name || ('Pos ' + p.id)}</span>
+              <span class="field-status is-set">post_id: ${p.id} • key: nesa-pos-${p.id}-secret-key</span>
+            </div>
+            <input
+              type="text"
+              class="field-input setup-post-url-input"
+              data-post-id="${p.id}"
+              value="${(p.external_url || '').replace(/"/g, '&quot;')}"
+              placeholder="https://..."
+            />
+          </div>
+        `).join('');
+
+        grid.querySelectorAll('.setup-post-url-input').forEach(el => {
+          el.addEventListener('blur', () => {
+            if (el.value.trim()) el.value = normalizePosUrl(el.value);
+          });
+        });
+      } catch (err) {
+        grid.innerHTML = '<div class="field-box"><div class="field-desc">Gagal memuat daftar pos.</div></div>';
+      }
+    }
+
+    async function saveSetupPosts() {
+      const btn = document.getElementById('btn-save-posts');
+      const banner = document.getElementById('posts-banner');
+      const pin = (document.getElementById('in-POSTS_ADMIN_PIN')?.value || document.getElementById('in-ADMIN_PIN')?.value || '').trim();
+      const inputs = Array.from(document.querySelectorAll('.setup-post-url-input'));
+      const posts = inputs.map(el => {
+        const fixedUrl = normalizePosUrl(el.value);
+        if (fixedUrl) el.value = fixedUrl;
+        return {
+          id: Number(el.dataset.postId),
+          external_url: fixedUrl
+        };
+      }).filter(p => p.id && p.external_url);
+
+      if (posts.length === 0) return;
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/setup/posts`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ admin_pin: pin, posts })
+        });
+        const data = await res.json();
+        if (banner) {
+          banner.textContent = res.ok ? (data.message || 'URL Pos disimpan!') : (data.detail || 'Gagal menyimpan URL pos.');
+          banner.className = `status-banner ${res.ok ? 'is-ok' : 'is-err'}`;
+        }
+      } catch (err) {
+        if (banner) {
+          banner.textContent = `Gagal menghubungi server: ${err.message}`;
+          banner.className = 'status-banner is-err';
+        }
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function loadAdminVisitorsProgress() {
+      const listEl = document.getElementById('admin-quests-list');
+      const banner = document.getElementById('quest-admin-banner');
+      if (!listEl) return;
+
+      try {
+        const res = await fetch(`${API_BASE}/setup/visitors-progress`);
+        const data = await res.json();
+        if (!res.ok) {
+          if (banner) {
+            banner.textContent = data.detail || 'Gagal memuat daftar pengunjung.';
+            banner.className = 'status-banner is-err';
+          }
+          return;
+        }
+        const visitors = Array.isArray(data.visitors) ? data.visitors : [];
+        if (visitors.length === 0) {
+          listEl.innerHTML = '<div class="field-box"><div class="field-desc">Belum ada data pengunjung.</div></div>';
+          return;
+        }
+        listEl.innerHTML = visitors.map(v => {
+          const done = new Set(v.completed_posts || []);
+          const chk = new Set(v.checked_in_posts || []);
+          const chips = [1, 2, 3, 4, 5, 6].map(pid => {
+            if (done.has(pid)) {
+              return `<button type="button" class="btn-mini" style="background:#dcfce7;color:#166534;border-color:#86efac;" title="Klik untuk membatalkan Pos ${pid}" onclick="cancelVisitorQuest(${v.visitor_id}, ${pid})">Pos ${pid} ✓ ✕</button>`;
+            }
+            if (chk.has(pid)) {
+              return `<button type="button" class="btn-mini" style="background:#fef3c7;color:#92400e;border-color:#fde68a;" title="Klik untuk membatalkan check-in Pos ${pid}" onclick="cancelVisitorQuest(${v.visitor_id}, ${pid})">Pos ${pid} ⏳ ✕</button>`;
+            }
+            return `<button type="button" class="btn-mini" style="opacity:0.7;" title="Klik untuk menandai Pos ${pid} selesai" onclick="completeVisitorQuest(${v.visitor_id}, ${pid})">Pos ${pid} +✓</button>`;
+          }).join(' ');
+          return `
+            <div class="field-box">
+              <div class="field-header">
+                <span class="field-label">#${v.visitor_id} — ${v.display_name}</span>
+                <button type="button" class="btn-mini" style="background:#fee2e2;color:#991b1b;border-color:#fecaca;" onclick="cancelVisitorQuest(${v.visitor_id}, null)">Reset Semua</button>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">${chips}</div>
+            </div>
+          `;
+        }).join('');
+      } catch (err) {
+        if (banner) {
+          banner.textContent = `Gagal memuat: ${err.message}`;
+          banner.className = 'status-banner is-err';
+        }
+      }
+    }
+
+    async function cancelVisitorQuest(visitorId, postId) {
+      const label = postId ? `Pos ${postId} untuk Visitor #${visitorId}` : `SEMUA quest Visitor #${visitorId}`;
+      if (!confirm(`Yakin ingin membatalkan ${label}?`)) return;
+
+      const banner = document.getElementById('quest-admin-banner');
+      try {
+        const res = await fetch(`${API_BASE}/setup/quest/cancel`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitor_id: visitorId, post_id: postId })
+        });
+        const data = await res.json();
+        if (banner) {
+          banner.textContent = res.ok ? (data.message || 'Berhasil dibatalkan!') : (data.detail || 'Gagal membatalkan quest.');
+          banner.className = `status-banner ${res.ok ? 'is-ok' : 'is-err'}`;
+        }
+        if (res.ok) loadAdminVisitorsProgress();
+      } catch (err) {
+        if (banner) {
+          banner.textContent = `Gagal menghubungi server: ${err.message}`;
+          banner.className = 'status-banner is-err';
+        }
+      }
+    }
+
+    async function completeVisitorQuest(visitorId, postId) {
+      if (!confirm(`Tandai Pos ${postId} selesai untuk Visitor #${visitorId}?`)) return;
+
+      const banner = document.getElementById('quest-admin-banner');
+      try {
+        const res = await fetch(`${API_BASE}/setup/quest/complete`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitor_id: visitorId, post_id: postId })
+        });
+        const data = await res.json();
+        if (banner) {
+          banner.textContent = res.ok ? (data.message || 'Berhasil ditandai selesai!') : (data.detail || 'Gagal menandai selesai.');
+          banner.className = `status-banner ${res.ok ? 'is-ok' : 'is-err'}`;
+        }
+        if (res.ok) loadAdminVisitorsProgress();
+      } catch (err) {
+        if (banner) {
+          banner.textContent = `Gagal menghubungi server: ${err.message}`;
+          banner.className = 'status-banner is-err';
+        }
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      loadSetupStatus();
+      loadSetupPosts();
+      loadAdminVisitorsProgress();
+    });
+  </script>
+</body>
+</html>

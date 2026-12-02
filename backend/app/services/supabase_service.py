@@ -429,6 +429,67 @@ class SupabaseService:
             "last_post_id": last_post_id,
         }
 
+    def list_visitors_with_progress(self, limit: int = 35) -> List[Dict[str, Any]]:
+        visitors = self._request(
+            "GET",
+            "visitors",
+            params={"select": "id,display_name,created_at", "order": "id.desc", "limit": str(int(limit))},
+        ) or []
+        if not visitors:
+            return []
+
+        vid_list = [int(v["id"]) for v in visitors if v.get("id") is not None]
+        vid_filter = f"in.({','.join(str(x) for x in vid_list)})"
+
+        checkins = self._request(
+            "GET",
+            "checkins",
+            params={"visitor_id": vid_filter, "select": "visitor_id,post_id"},
+        ) or []
+        events = self._request(
+            "GET",
+            "pos_events",
+            params={"visitor_id": vid_filter, "event_type": "eq.completed", "select": "visitor_id,post_id"},
+        ) or []
+
+        chk_map: Dict[int, set] = {}
+        for r in checkins:
+            if r.get("visitor_id") is not None and r.get("post_id") is not None:
+                chk_map.setdefault(int(r["visitor_id"]), set()).add(int(r["post_id"]))
+
+        done_map: Dict[int, set] = {}
+        for r in events:
+            if r.get("visitor_id") is not None and r.get("post_id") is not None:
+                done_map.setdefault(int(r["visitor_id"]), set()).add(int(r["post_id"]))
+
+        out = []
+        for v in visitors:
+            vid = int(v["id"])
+            out.append(
+                {
+                    "visitor_id": vid,
+                    "display_name": v.get("display_name") or f"Pengunjung #{vid}",
+                    "created_at": v.get("created_at"),
+                    "checked_in_posts": sorted(chk_map.get(vid, set())),
+                    "completed_posts": sorted(done_map.get(vid, set())),
+                }
+            )
+        return out
+
+    def cancel_visitor_quest(self, visitor_id: int, post_id: Optional[int] = None) -> Dict[str, Any]:
+        vid = int(visitor_id)
+        params: Dict[str, str] = {"visitor_id": f"eq.{vid}"}
+        if post_id is not None:
+            params["post_id"] = f"eq.{int(post_id)}"
+
+        self._request("DELETE", "pos_events", params=params)
+        self._request("DELETE", "checkins", params=params)
+        return {
+            "visitor_id": vid,
+            "post_id": int(post_id) if post_id is not None else None,
+            "cancelled": True,
+        }
+
     def get_park_and_posts_occupancy(self, active_window_minutes: int = 20) -> Dict[str, Any]:
         """
         Hitung statistik keramaian kawasan & tiap pos (Pos 1-6) secara akurat:
@@ -549,7 +610,7 @@ class SupabaseService:
             if ts >= park_active_cutoff_utc:
                 park_active_visitors.add(vid_int)
             if pid_int in latest_start_by_post:
-                if etype == "started" and ts >= active_cutoff_utc:
+                if etype in ("started", "heartbeat") and ts >= active_cutoff_utc:
                     prev = latest_start_by_post[pid_int].get(vid_int)
                     if prev is None or ts > prev:
                         latest_start_by_post[pid_int][vid_int] = ts
