@@ -1202,18 +1202,6 @@ class NesaApp {
       });
     }
 
-    if (cardsContainer) {
-      cardsContainer.addEventListener('focusin', (event) => {
-        if (event.target.matches('.passcode-pill-input')) this.setAvatarState('pip');
-      });
-      cardsContainer.addEventListener('focusout', (event) => {
-        if (!event.target.matches('.passcode-pill-input')) return;
-        setTimeout(() => {
-          if (!cardsContainer.querySelector('.passcode-pill-input:focus')) this.setAvatarState('pip');
-        }, 150);
-      });
-    }
-
     if (navTabMap) {
       navTabMap.addEventListener('click', () => {
         this.showChallengeMapSubView(false);
@@ -1232,13 +1220,6 @@ class NesaApp {
     if (btnChallengeHearCue) {
       btnChallengeHearCue.addEventListener('click', () => {
         this.speakActiveChallengeRoute();
-      });
-    }
-
-    const btnChallengeOpenMission = document.getElementById('btn-challenge-open-mission');
-    if (btnChallengeOpenMission) {
-      btnChallengeOpenMission.addEventListener('click', () => {
-        this.showChallengePosCard(this.challengeState.activePosIndex);
       });
     }
 
@@ -1342,7 +1323,7 @@ class NesaApp {
         `;
         container.appendChild(card);
       } else if (isActive) {
-        // State 2: Pos AKTIF (Card Cream #F5F0E6 + Border Tegas + Input)
+        // State 2: Pos AKTIF (Card Cream #F5F0E6 + Border Tegas)
         const card = document.createElement('div');
         card.className = 'pos-card-active';
         card.innerHTML = `
@@ -1353,10 +1334,6 @@ class NesaApp {
           <div style="font-size:13px; font-weight:700; color:#1E3B2F;">${pos.title}</div>
           ${occHtml}
           <p class="pos-active-desc">${pos.desc}</p>
-          <div class="pos-input-group">
-            <input type="text" id="input-passcode-${pos.id}" class="passcode-pill-input" placeholder="KATA KUNCI..." />
-            <button class="btn-pill-submit-pos" onclick="window.nesaApp.submitPasscode('${pos.id}')">Input</button>
-          </div>
           <button class="btn-pill-submit-pos" style="background:#FAF7F0; color:var(--color-primary); border: 1.5px solid var(--color-primary); width:100%; margin-top:6px; display:flex; justify-content:center; align-items:center; gap:6px;" onclick="window.nesaApp.showChallengeMapSubView(true)">
             🗺️ Panduan Rute di Peta
           </button>
@@ -1561,77 +1538,6 @@ class NesaApp {
     }
   }
 
-  /**
-   * Validasi kata kunci pos dari input pengguna
-   */
-  async submitPasscode(posId) {
-    const pos = this.challengeState.positions.find(p => p.id === posId);
-    if (!pos) return;
-
-    const input = document.getElementById(`input-passcode-${pos.id}`);
-    if (!input) return;
-
-    const entered = input.value.trim().toUpperCase();
-    if (!entered) {
-      input.focus();
-      return;
-    }
-
-    let isSuccess = false;
-    let customMessage = '';
-
-    // Validasi via Backend API jika online
-    try {
-      const visitorId = (window.nesaAuth && window.nesaAuth.visitorId) || Number(localStorage.getItem('nesamate_visitor_id')) || null;
-      const vRes = await fetch(`${API_BASE_URL}/challenge/validate`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          session_id: this.sessionId || 'local-session',
-          post_id: pos.index,
-          code: entered,
-          visitor_id: visitorId
-        })
-      });
-
-      if (vRes.ok) {
-        const vData = await vRes.json();
-        isSuccess = vData.success;
-        customMessage = vData.message;
-      } else {
-        // Fallback local check jika server offline
-        isSuccess = (entered === pos.passcode.toUpperCase());
-      }
-    } catch (err) {
-      // Offline fallback
-      isSuccess = (entered === pos.passcode.toUpperCase());
-    }
-
-    if (isSuccess) {
-      pos.completed = true;
-      this.showToast(`🎉 Hebat! Misi ${pos.name} Tercapai!`);
-
-      // Cari pos berikutnya yang belum selesai
-      const nextPos = this.challengeState.positions.find(p => !p.completed);
-      if (nextPos) {
-        this.challengeState.activePosIndex = nextPos.index;
-        const nextGuide = CHALLENGE_ROUTE_GUIDES[nextPos.index] || { guide: nextPos.desc };
-        const msg = customMessage || `Luar biasa! Misi ${pos.name} selesai. Target selanjutnya adalah ${nextPos.name}. ${nextGuide.guide} Ikuti rutenya di peta!`;
-        nesaVoice.speak(msg);
-        this.renderChallengeCards();
-        this.updateChallengeRouteGuideCard(nextPos, nextGuide);
-      } else {
-        const msg = `Selamat ${this.userName}! Anda telah menuntaskan seluruh 6 Pos Misi di Hutan UNESA! Anda berhak menjadi Duta Kelestarian Hutan UNESA!`;
-        nesaVoice.speak(msg);
-        this.showToast('🏆 SEMUA 6/6 MISI TERCAPAI!');
-        this.renderChallengeCards();
-      }
-    } else {
-      alert(customMessage || `Kata kunci salah! Pastikan bertanya ke penjaga pos.`);
-      input.focus();
-    }
-  }
-
   showChallengePosCard(index) {
     const navTabMisi = document.getElementById('nav-tab-challenge-misi');
     const navTabMap = document.getElementById('nav-tab-challenge-map');
@@ -1649,10 +1555,9 @@ class NesaApp {
 
     // Scroll ke card aktif jika memungkinkan
     setTimeout(() => {
-      const activeInput = document.getElementById(`input-passcode-${this.challengeState.positions[index - 1]?.id}`);
-      if (activeInput) {
-        activeInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        activeInput.focus();
+      const activeCard = cardsContainer?.querySelector('.pos-card-active');
+      if (activeCard) {
+        activeCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }
     }, 200);
   }

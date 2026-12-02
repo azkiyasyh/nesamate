@@ -9,7 +9,6 @@
     "short_hint": "Stan Projek TRM Pixora",
     "lat": -7.300603,
     "lng": 112.670254,
-    "keyword": "PIXORA",
     "badge": "🎨 Kreator Seni AI"
   },
   {
@@ -22,7 +21,6 @@
     "short_hint": "Stan Projek TRM BIOVA",
     "lat": -7.300958,
     "lng": 112.670983,
-    "keyword": "BIOVA",
     "badge": "🔬 Penjelajah BIOVA"
   },
   {
@@ -35,7 +33,6 @@
     "short_hint": "Stan Projek TRM Wildex",
     "lat": -7.300992,
     "lng": 112.670338,
-    "keyword": "WILDEX",
     "badge": "🦊 Ahli Satwa Wildex"
   },
   {
@@ -48,7 +45,6 @@
     "short_hint": "Stan Projek TRM BioSphere",
     "lat": -7.300995,
     "lng": 112.671087,
-    "keyword": "BIOSPHERE",
     "badge": "🌡️ Penjaga Ekosistem IoT"
   },
   {
@@ -61,7 +57,6 @@
     "short_hint": "Stan Projek TRM Animora",
     "lat": -7.300395,
     "lng": 112.670696,
-    "keyword": "ANIMORA",
     "badge": "📱 Kolektor AR Animora"
   },
   {
@@ -74,7 +69,6 @@
     "short_hint": "Stan Projek TRM SmartPark Vision",
     "lat": -7.3000963,
     "lng": 112.671238,
-    "keyword": "SMARTPARK",
     "badge": "📹 Pengawas SmartPark"
   }
 ]

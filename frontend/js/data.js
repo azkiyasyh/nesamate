@@ -214,7 +214,6 @@ const NESA_DATA = {
       desc: 'Kunjungi stan Pixora di Hutan UNESA dan ubah potret wajahmu menjadi karya seni unik menggunakan AI berbasis GAN.',
       lat: -7.300603,
       lng: 112.670254,
-      passcode: 'PIXORA',
       badge: '🎨 Kreator Seni AI'
     },
     {
@@ -226,7 +225,6 @@ const NESA_DATA = {
       desc: 'Temui tim penjaga di stan BIOVA dan pelajari inovasi proyek TRM di kawasan Hutan UNESA.',
       lat: -7.300958,
       lng: 112.670983,
-      passcode: 'BIOVA',
       badge: '🔬 Penjelajah BIOVA'
     },
     {
@@ -238,7 +236,6 @@ const NESA_DATA = {
       desc: 'Pindai satwa di sekitar Hutan UNESA dengan aplikasi Wildex untuk membuka Card Index sistem respiratori hewan.',
       lat: -7.300992,
       lng: 112.670338,
-      passcode: 'WILDEX',
       badge: '🦊 Ahli Satwa Wildex'
     },
     {
@@ -250,7 +247,6 @@ const NESA_DATA = {
       desc: 'Amati pemantauan suhu, kelembapan, dan pH air kolam berbasis IoT di stan BioSphere untuk deteksi dini kualitas air dan risiko kebakaran.',
       lat: -7.300995,
       lng: 112.671087,
-      passcode: 'BIOSPHERE',
       badge: '🌡️ Penjaga Ekosistem IoT'
     },
     {
@@ -262,7 +258,6 @@ const NESA_DATA = {
       desc: 'Pindai gambar hewan menggunakan kamera AR Animora untuk melihat model hewan 3D secara langsung dan selesaikan kuisnya.',
       lat: -7.300395,
       lng: 112.670696,
-      passcode: 'ANIMORA',
       badge: '📱 Kolektor AR Animora'
     },
     {
@@ -274,7 +269,6 @@ const NESA_DATA = {
       desc: 'Kunjungi stan SmartPark Vision dan amati pemantauan kepadatan pengunjung serta klasifikasi aktivitas Hutan Kota Unesa secara real-time.',
       lat: -7.3000963,
       lng: 112.671238,
-      passcode: 'SMARTPARK',
       badge: '📹 Pengawas SmartPark'
     }
   ],
