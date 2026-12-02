@@ -482,6 +482,15 @@ class NesaApp {
         this.syncChallengeProgressFromServer();
       }
     });
+
+    // Polling ringan tiap 5 detik saat user di Mode Berpetualang agar perubahan dari pos/admin langsung tampil tanpa refresh
+    if (!this._challengeSyncIntervalId) {
+      this._challengeSyncIntervalId = setInterval(() => {
+        if (this.currentScreen === 'screen-challenge-mode' && document.visibilityState === 'visible') {
+          this.syncChallengeProgressFromServer();
+        }
+      }, 5000);
+    }
   }
 
   /**
@@ -1504,17 +1513,27 @@ class NesaApp {
       const checkedInSet = new Set(Array.isArray(data.checked_in_posts) ? data.checked_in_posts.map(Number) : []);
 
       let newlyCompleted = false;
+      let newlyReverted = false;
+      let stateChanged = false;
+      const prevActiveIdx = this.challengeState.activePosIndex;
+
       this.challengeState.positions.forEach(pos => {
         const wasDone = pos.completed;
-        pos.completed = completedSet.has(pos.index);
-        if (!wasDone && pos.completed) newlyCompleted = true;
+        const nowDone = completedSet.has(pos.index);
+        if (wasDone !== nowDone) stateChanged = true;
+        pos.completed = nowDone;
+        if (!wasDone && nowDone) newlyCompleted = true;
+        if (wasDone && !nowDone) newlyReverted = true;
       });
 
       if (completedSet.size > 0 || checkedInSet.size > 0) {
         if (!this._hasSelectedPosInSession && data.last_post_id) {
           this.challengeState.activePosIndex = Number(data.last_post_id);
         }
-        this.restoreChallengeMainUI();
+        if (this.challengeState.isInIntro) {
+          this.restoreChallengeMainUI();
+          stateChanged = true;
+        }
       }
 
       if (this.challengeState.positions.find(p => p.index === this.challengeState.activePosIndex)?.completed) {
@@ -1524,10 +1543,18 @@ class NesaApp {
         }
       }
 
-      this.renderChallengeCards();
+      if (this.challengeState.activePosIndex !== prevActiveIdx) {
+        stateChanged = true;
+      }
+
+      if (stateChanged) {
+        this.renderChallengeCards();
+      }
       if (newlyCompleted && this.currentScreen === 'screen-challenge-mode') {
         const doneCount = completedSet.size;
         this.showToast(`🎉 Progress disinkronkan (${doneCount}/6 Pos Selesai)!`);
+      } else if (newlyReverted && this.currentScreen === 'screen-challenge-mode') {
+        this.showToast('🔄 Status misi diperbarui oleh admin.');
       }
     } catch (err) {
       // Abaikan jika sedang offline

@@ -385,7 +385,7 @@ def complete_admin_quest(payload: CancelQuestPayload):
 
         vid = int(payload.visitor_id)
         pid = int(payload.post_id)
-        supabase_service.upsert_checkin(vid, pid, "admin")
+        supabase_service.upsert_checkin(vid, pid, "manual")
         supabase_service.insert_pos_event(
             post_id=pid,
             visitor_id=vid,
