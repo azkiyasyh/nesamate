@@ -505,7 +505,7 @@ class NesaApp {
   }
 
   /**
-   * Jika user berada di area Pos 2 (BIOVA) atau Pos 4 (BioSphere) selama >= 5 menit
+   * Jika user berada di area Pos 4 (BioSphere) atau Pos 6 (SmartPark Vision) selama >= 5 menit
    * tanpa klik tombol "Buka Web Pos", otomatis catat check-in + completed.
    */
   async checkNonGamifiedProximityStay() {
@@ -518,7 +518,7 @@ class NesaApp {
     this._posStaySince = this._posStaySince || {};
     this._posAutoCompletedSent = this._posAutoCompletedSent || {};
 
-    const autoPosIds = [2, 4];
+    const autoPosIds = [4, 6];
     for (const pid of autoPosIds) {
       const pos = this.challengeState.positions.find(p => p.index === pid);
       if (!pos || pos.completed || this._posAutoCompletedSent[pid]) {

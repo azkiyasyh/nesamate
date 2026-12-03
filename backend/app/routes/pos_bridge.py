@@ -321,9 +321,9 @@ def checkin_at_post(req: CheckinRequest):
 
     supabase_service.upsert_checkin(req.visitor_id, req.post_id, req.method)
 
-    # Pos 2 (BIOVA) & Pos 4 (BioSphere) tidak memiliki gamifikasi/kuis:
+    # Pos 4 (BioSphere) & Pos 6 (SmartPark Vision) tidak memiliki gamifikasi/kuis:
     # begitu user check-in / berada di pos tersebut, progres langsung tercatat completed.
-    if int(req.post_id) in (2, 4):
+    if int(req.post_id) in (4, 6):
         supabase_service.insert_pos_event(
             post_id=int(req.post_id),
             visitor_id=int(req.visitor_id),
