@@ -1310,16 +1310,24 @@ class NesaApp {
         : '';
 
       if (isCompleted) {
-        // State 1: Pos SUDAH Selesai (Dark Forest #1E3B2F Solid)
+        // State 1: Pos SUDAH Selesai (Dark Forest #1E3B2F Solid) — tetap bisa buka web pos lagi
         const card = document.createElement('div');
         card.className = 'pos-card-completed';
+        card.style.flexDirection = 'column';
+        card.style.alignItems = 'stretch';
+        card.style.gap = '10px';
         card.innerHTML = `
-          <div>
-            <div class="pos-completed-title">${pos.name}</div>
-            <div class="pos-completed-sub">${pos.title}</div>
-            ${occ ? `<div style="font-size:10.5px;color:#D4E2D8;margin-top:3px;">🎮 ${occ.playing_now} bermain • 📅 ${occ.visits_today} hari ini</div>` : ''}
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+            <div>
+              <div class="pos-completed-title">${pos.name}</div>
+              <div class="pos-completed-sub">${pos.title}</div>
+              ${occ ? `<div style="font-size:10.5px;color:#D4E2D8;margin-top:3px;">🎮 ${occ.playing_now} bermain • 📅 ${occ.visits_today} hari ini</div>` : ''}
+            </div>
+            <div class="badge-tercapai">✓ Tercapai</div>
           </div>
-          <div class="badge-tercapai">✓ Tercapai</div>
+          <button class="btn-pill-submit-pos" style="background:rgba(250,247,240,0.16); color:#FAF7F0; border:1px solid rgba(200,180,138,0.55); width:100%; display:flex; justify-content:center; align-items:center; gap:6px;" onclick="window.nesaApp.checkinAndOpenPos(${pos.index})">
+            🌐 Buka Web Pos Lagi
+          </button>
         `;
         container.appendChild(card);
       } else if (isActive) {
