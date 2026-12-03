@@ -505,7 +505,7 @@ class NesaApp {
   }
 
   /**
-   * Jika user berada di area Pos 2 (BIOVA) atau Pos 4 (BioSphere) selama >= 1 menit
+   * Jika user berada di area Pos 2 (BIOVA) atau Pos 4 (BioSphere) selama >= 5 menit
    * tanpa klik tombol "Buka Web Pos", otomatis catat check-in + completed.
    */
   async checkNonGamifiedProximityStay() {
@@ -530,7 +530,7 @@ class NesaApp {
       if (dist <= 30) {
         if (!this._posStaySince[pid]) {
           this._posStaySince[pid] = Date.now();
-        } else if (Date.now() - this._posStaySince[pid] >= 60000) {
+        } else if (Date.now() - this._posStaySince[pid] >= 300000) {
           this._posAutoCompletedSent[pid] = true;
           try {
             const email = (window.nesaAuth && window.nesaAuth.user && window.nesaAuth.user.email) || null;
@@ -547,7 +547,7 @@ class NesaApp {
               })
             });
             if (res.ok) {
-              this.showToast(`🎉 Berada di ${pos.name} ≥ 1 menit — Misi otomatis tercapai!`);
+              this.showToast(`🎉 Berada di ${pos.name} ≥ 5 menit — Misi otomatis tercapai!`);
               await this.syncChallengeProgressFromServer();
             } else {
               this._posAutoCompletedSent[pid] = false;
