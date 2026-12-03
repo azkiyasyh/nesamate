@@ -320,6 +320,19 @@ def checkin_at_post(req: CheckinRequest):
             raise HTTPException(status_code=403, detail="QR token pos tidak valid.")
 
     supabase_service.upsert_checkin(req.visitor_id, req.post_id, req.method)
+
+    # Pos 2 (BIOVA) & Pos 4 (BioSphere) tidak memiliki gamifikasi/kuis:
+    # begitu user check-in / berada di pos tersebut, progres langsung tercatat completed.
+    if int(req.post_id) in (2, 4):
+        supabase_service.insert_pos_event(
+            post_id=int(req.post_id),
+            visitor_id=int(req.visitor_id),
+            event_id=f"auto-visit-{int(req.post_id)}-{int(req.visitor_id)}",
+            event_type="completed",
+            score=100,
+            payload={"source": "auto_visit", "method": req.method},
+        )
+
     token = supabase_service.create_pos_token(
         req.visitor_id, req.post_id, ttl_seconds=300, email=req.email
     )

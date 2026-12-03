@@ -489,7 +489,76 @@ class NesaApp {
         if (this.currentScreen === 'screen-challenge-mode' && document.visibilityState === 'visible') {
           this.syncChallengeProgressFromServer();
         }
+        this.checkNonGamifiedProximityStay();
       }, 5000);
+    }
+  }
+
+  _haversineMeters(lat1, lng1, lat2, lng2) {
+    const R = 6371000;
+    const toRad = (d) => (d * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLng = toRad(lng2 - lng1);
+    const a = Math.sin(dLat / 2) ** 2 +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+    return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+  }
+
+  /**
+   * Jika user berada di area Pos 2 (BIOVA) atau Pos 4 (BioSphere) selama >= 1 menit
+   * tanpa klik tombol "Buka Web Pos", otomatis catat check-in + completed.
+   */
+  async checkNonGamifiedProximityStay() {
+    const coords = window.nesaMap && window.nesaMap.userCoordinates;
+    if (!coords || coords.length < 2) return;
+
+    const visitorId = (window.nesaAuth && window.nesaAuth.visitorId) || Number(localStorage.getItem('nesamate_visitor_id'));
+    if (!visitorId) return;
+
+    this._posStaySince = this._posStaySince || {};
+    this._posAutoCompletedSent = this._posAutoCompletedSent || {};
+
+    const autoPosIds = [2, 4];
+    for (const pid of autoPosIds) {
+      const pos = this.challengeState.positions.find(p => p.index === pid);
+      if (!pos || pos.completed || this._posAutoCompletedSent[pid]) {
+        delete this._posStaySince[pid];
+        continue;
+      }
+
+      const dist = this._haversineMeters(coords[0], coords[1], pos.lat, pos.lng);
+      if (dist <= 30) {
+        if (!this._posStaySince[pid]) {
+          this._posStaySince[pid] = Date.now();
+        } else if (Date.now() - this._posStaySince[pid] >= 60000) {
+          this._posAutoCompletedSent[pid] = true;
+          try {
+            const email = (window.nesaAuth && window.nesaAuth.user && window.nesaAuth.user.email) || null;
+            const res = await fetch(`${API_BASE_URL}/checkins`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                visitor_id: visitorId,
+                post_id: pid,
+                method: 'gps',
+                lat: coords[0],
+                lng: coords[1],
+                email
+              })
+            });
+            if (res.ok) {
+              this.showToast(`🎉 Berada di ${pos.name} ≥ 1 menit — Misi otomatis tercapai!`);
+              await this.syncChallengeProgressFromServer();
+            } else {
+              this._posAutoCompletedSent[pid] = false;
+            }
+          } catch (err) {
+            this._posAutoCompletedSent[pid] = false;
+          }
+        }
+      } else if (dist > 35) {
+        delete this._posStaySince[pid];
+      }
     }
   }
 
@@ -1430,6 +1499,7 @@ class NesaApp {
       if (data.redirect_url) {
         window.open(data.redirect_url, '_blank', 'noopener');
         this.showToast(`🚀 Membuka web Pos ${postId}...`);
+        this.syncChallengeProgressFromServer();
       } else {
         this.showToast(`⚠️ URL eksternal Pos ${postId} belum diatur di database.`);
       }
