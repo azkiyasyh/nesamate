@@ -400,6 +400,48 @@
           </div>
         </div>
       </div>
+
+      <details class="vercel-box" style="margin-top: 14px;">
+        <summary>🛠️ SQL Setup Database Baru (Buat Tabel + Isi Data Pos 1–6)</summary>
+        <div class="vercel-inner">
+          <div class="field-desc">
+            Jika memakai project Supabase baru yang masih kosong, salin SQL di bawah lalu jalankan sekali di <b>Supabase Dashboard → SQL Editor → Run</b>. Skrip ini otomatis membuat semua tabel NesaMate, view dashboard, dan mengisi data awal Pos 1–6 beserta kunci integrasinya.
+          </div>
+          <div class="actions-bar">
+            <button type="button" class="btn-action btn-primary" onclick="copySqlSchema()">📋 Copy SQL Lengkap</button>
+            <button type="button" class="btn-action" onclick="downloadSqlSchema()">⬇️ Download nesamate_schema.sql</button>
+          </div>
+          <textarea id="sql-schema-preview" readonly rows="10" style="width:100%;padding:10px 12px;border-radius:10px;border:1.5px solid var(--border);font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11.5px;line-height:1.45;background:#f8fafc;color:var(--primary);resize:vertical;"></textarea>
+          <div id="sql-banner" class="status-banner"></div>
+        </div>
+      </details>
+
+      <details class="vercel-box" style="margin-top: 10px;">
+        <summary>🔐 Panduan Mengaktifkan Login Gmail &amp; Google OAuth (Supabase Auth)</summary>
+        <div class="vercel-inner" style="font-size: 12.5px; line-height: 1.6; color: var(--primary);">
+          <div>
+            <b>A. Login Gmail (Email &amp; Password)</b>
+            <ol style="margin: 6px 0 0 18px; padding: 0;">
+              <li>Buka <b>Supabase Dashboard → Authentication → Providers → Email</b>.</li>
+              <li>Pastikan <b>Enable Email provider</b> dalam keadaan aktif (ON).</li>
+              <li><i>Tips:</i> Endpoint <code>/api/auth/register</code> NesaMate sudah otomatis memverifikasi Gmail baru, namun disarankan mematikan <b>Confirm email</b> jika ingin user bisa langsung login tanpa verifikasi ulang.</li>
+            </ol>
+          </div>
+          <div>
+            <b>B. Google OAuth (Tombol Login dengan Google)</b>
+            <ol style="margin: 6px 0 0 18px; padding: 0;">
+              <li><b>Google Cloud Console:</b> Buka <b>APIs &amp; Services → Credentials → Create Credentials → OAuth client ID</b> (pilih <b>Web application</b>).</li>
+              <li>Pada <b>Authorized redirect URIs</b>, isi URL callback Supabase Anda:<br/>
+                <code>https://&lt;PROJECT_ID_SUPABASE&gt;.supabase.co/auth/v1/callback</code>
+              </li>
+              <li>Salin <b>Client ID</b> dan <b>Client Secret</b> dari Google Cloud Console.</li>
+              <li><b>Supabase Dashboard:</b> Buka <b>Authentication → Providers → Google</b> → aktifkan <b>Enable Sign in with Google</b> → tempel <b>Client ID</b> &amp; <b>Client Secret</b> → klik <b>Save</b>.</li>
+              <li><b>URL Configuration:</b> Buka <b>Authentication → URL Configuration</b> → isi <b>Site URL</b> dengan domain NesaMate (misal <code>https://nesamate.vercel.app</code>) dan tambahkan ke <b>Redirect URLs</b>: <code>https://nesamate.vercel.app/**</code> (serta <code>http://127.0.0.1:8000/**</code> jika tes lokal).</li>
+              <li>Pastikan <b>SUPABASE_URL</b> dan <b>SUPABASE_ANON_KEY</b> di atas sudah terisi dengan benar karena tombol Google Login memakainya lewat <code>/api/config/public</code>.</li>
+            </ol>
+          </div>
+        </div>
+      </details>
     </div>
 
     <!-- 3. Sensor USSC (Opsional) -->
@@ -467,6 +509,27 @@
           <button id="btn-push-vercel" type="button" class="btn-action btn-primary" onclick="pushToVercel()">
             ☁️ Kirim Environment ke Vercel
           </button>
+        </div>
+      </details>
+
+      <details class="vercel-box" style="margin-top: 10px;">
+        <summary>📖 Panduan Update Environment &amp; Deploy di Vercel (Wajib Saat Ganti Database)</summary>
+        <div class="vercel-inner" style="font-size: 12.5px; line-height: 1.6; color: var(--primary);">
+          <div>
+            <b>Kenapa harus update Vercel juga?</b>
+            <div style="margin-top: 4px;">
+              Web Pos online (seperti Wildex, Pixora, dll.) selalu memverifikasi token ke server Vercel (<code>https://nesamate.vercel.app</code>), bukan ke <code>backend/.env</code> di laptop. Jika hanya mengubah <code>.env</code> lokal lalu membuka web pos online, verifikasi akan gagal (<b>401</b>).
+            </div>
+          </div>
+          <div>
+            <b>Langkah Update di Vercel:</b>
+            <ol style="margin: 6px 0 0 18px; padding: 0;">
+              <li><b>Cara Manual:</b> Klik <b>📋 Copy Format .env</b> di atas → buka <b>Vercel Dashboard → Project NesaMate → Settings → Environment Variables</b> → paste/import seluruh variabel (pastikan centang <b>Production</b>).</li>
+              <li><b>Cara Otomatis:</b> Gunakan panel <b>☁️ Kirim Otomatis ke Vercel</b> di atas dengan Vercel Token &amp; nama project.</li>
+              <li><b>Wajib Redeploy:</b> Perubahan Environment Variables di Vercel <b>tidak langsung aktif</b> sebelum di-deploy ulang. Buka tab <b>Deployments</b> → klik ikon <b>⋯</b> pada deployment terbaru → pilih <b>Redeploy</b>.</li>
+              <li><b>Uji Coba:</b> Setelah status deployment <i>Ready</i>, buka aplikasi lewat domain Vercel (bukan <code>127.0.0.1:8000</code>), lalu tes check-in Pos 1–6.</li>
+            </ol>
+          </div>
         </div>
       </details>
     </div>
@@ -892,7 +955,231 @@
       }
     }
 
+    const NESAMATE_SQL_SCHEMA = `-- ============================================================================
+-- NesaMate — Skema Database & Data Awal Pos 1–6 (Supabase PostgreSQL)
+-- Jalankan sekali di Supabase Dashboard -> SQL Editor -> Run
+-- ============================================================================
+
+-- 1. Tabel Utama
+CREATE TABLE IF NOT EXISTS public.posts (
+  id integer NOT NULL,
+  name text NOT NULL,
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  arrive_radius_m integer NOT NULL DEFAULT 30,
+  external_url text,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT posts_pkey PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS public.post_secrets (
+  post_id integer NOT NULL,
+  api_key_hash text NOT NULL UNIQUE,
+  qr_token text NOT NULL UNIQUE,
+  CONSTRAINT post_secrets_pkey PRIMARY KEY (post_id),
+  CONSTRAINT post_secrets_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.visitors (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  display_name text,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT visitors_pkey PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS public.checkins (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  visitor_id bigint NOT NULL,
+  post_id integer NOT NULL,
+  method text CHECK (method = ANY (ARRAY['gps'::text, 'qr'::text, 'manual'::text, 'admin'::text])),
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT checkins_pkey PRIMARY KEY (id),
+  CONSTRAINT checkins_visitor_post_unique UNIQUE (visitor_id, post_id),
+  CONSTRAINT checkins_visitor_id_fkey FOREIGN KEY (visitor_id) REFERENCES public.visitors(id) ON DELETE CASCADE,
+  CONSTRAINT checkins_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.pos_events (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  post_id integer NOT NULL,
+  visitor_id bigint NOT NULL,
+  event_id text NOT NULL,
+  event_type text NOT NULL,
+  score numeric,
+  duration_s integer,
+  payload jsonb,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT pos_events_pkey PRIMARY KEY (id),
+  CONSTRAINT pos_events_post_event_unique UNIQUE (post_id, event_id),
+  CONSTRAINT pos_events_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE,
+  CONSTRAINT pos_events_visitor_id_fkey FOREIGN KEY (visitor_id) REFERENCES public.visitors(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.live_locations (
+  visitor_id bigint NOT NULL,
+  lat double precision NOT NULL,
+  lng double precision NOT NULL,
+  updated_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT live_locations_pkey PRIMARY KEY (visitor_id),
+  CONSTRAINT live_locations_visitor_id_fkey FOREIGN KEY (visitor_id) REFERENCES public.visitors(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.jogging_sessions (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  visitor_id bigint NOT NULL,
+  started_at timestamp with time zone NOT NULL DEFAULT now(),
+  ended_at timestamp with time zone,
+  distance_m real NOT NULL DEFAULT 0,
+  route jsonb,
+  CONSTRAINT jogging_sessions_pkey PRIMARY KEY (id),
+  CONSTRAINT jogging_sessions_visitor_id_fkey FOREIGN KEY (visitor_id) REFERENCES public.visitors(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS public.feedback (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  visitor_id bigint NOT NULL,
+  post_id integer NOT NULL,
+  rating smallint CHECK (rating >= 1 AND rating <= 5),
+  comment text,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  CONSTRAINT feedback_pkey PRIMARY KEY (id),
+  CONSTRAINT feedback_visitor_id_fkey FOREIGN KEY (visitor_id) REFERENCES public.visitors(id) ON DELETE CASCADE,
+  CONSTRAINT feedback_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE
+);
+
+-- 2. Data Awal Pos 1–6 (URL bisa diubah lewat Bagian 4 Setup Wizard)
+INSERT INTO public.posts (id, name, lat, lng, arrive_radius_m, external_url) VALUES
+  (1, 'Pos 1: Pixora', -7.300603, 112.670254, 30, NULL),
+  (2, 'Pos 2: BIOVA', -7.300958, 112.670983, 30, NULL),
+  (3, 'Pos 3: Wildex', -7.300992, 112.670338, 30, NULL),
+  (4, 'Pos 4: BioSphere', -7.300995, 112.671087, 30, NULL),
+  (5, 'Pos 5: Animora', -7.300395, 112.670696, 30, NULL),
+  (6, 'Pos 6: SmartPark Vision', -7.3000963, 112.671238, 30, NULL)
+ON CONFLICT (id) DO NOTHING;
+
+-- 3. Kunci Integrasi Pos 1–6 (SHA-256 dari nesa-pos-{1..6}-secret-key)
+INSERT INTO public.post_secrets (post_id, api_key_hash, qr_token) VALUES
+  (1, 'f3d50764e6e9e18a7d10dbd75496dc940bbbef6741c3980688758e982e20442c', 'nesa-qr-pos-1'),
+  (2, '56c7a26b23ee285a976bca11a0f81f1fb5e26b3097c8fd79a53f56471f14e17d', 'nesa-qr-pos-2'),
+  (3, '43faea489ea616a57f66cbf2c5abad114dd4d466fdca80d27c4bd2789b4f1171', 'nesa-qr-pos-3'),
+  (4, '4cd636d5bca656d8720875cb0190fc228bd5b5a345ead38c80e91ba2fee83015', 'nesa-qr-pos-4'),
+  (5, 'a86d7cb3a22fec54531e107f9e0ea62ca9a871348b8e6ddc7282f534733865ba', 'nesa-qr-pos-5'),
+  (6, 'e8b98e3f78dba6e1c6eb0a83a9a74e674a3005aee33a28dd6a20151f95043b98', 'nesa-qr-pos-6')
+ON CONFLICT (post_id) DO NOTHING;
+
+-- 4. View untuk Admin Dashboard (Opsional tapi direkomendasikan)
+CREATE OR REPLACE VIEW public.v_visitor_mission_progress AS
+SELECT
+  v.id AS visitor_id,
+  v.display_name,
+  COUNT(DISTINCT pe.post_id) FILTER (WHERE pe.event_type = 'completed')::integer AS completed_posts_count,
+  COALESCE(SUM(pe.score) FILTER (WHERE pe.event_type = 'completed'), 0)::numeric AS total_score,
+  MAX(pe.created_at) AS last_activity_at
+FROM public.visitors v
+LEFT JOIN public.pos_events pe ON pe.visitor_id = v.id
+GROUP BY v.id, v.display_name;
+
+CREATE OR REPLACE VIEW public.v_pos_events_feed AS
+SELECT
+  pe.id,
+  pe.post_id,
+  p.name AS post_name,
+  pe.visitor_id,
+  v.display_name,
+  pe.event_id,
+  pe.event_type,
+  pe.score,
+  pe.duration_s,
+  pe.payload,
+  pe.created_at
+FROM public.pos_events pe
+JOIN public.posts p ON p.id = pe.post_id
+JOIN public.visitors v ON v.id = pe.visitor_id
+ORDER BY pe.created_at DESC
+LIMIT 100;
+
+CREATE OR REPLACE VIEW public.v_post_occupancy_realtime AS
+SELECT
+  p.id AS post_id,
+  p.name AS post_name,
+  COUNT(DISTINCT CASE
+    WHEN pe.created_at >= NOW() - INTERVAL '20 minutes'
+     AND pe.event_type IN ('started', 'heartbeat')
+     AND NOT EXISTS (
+       SELECT 1 FROM public.pos_events pe2
+       WHERE pe2.post_id = pe.post_id
+         AND pe2.visitor_id = pe.visitor_id
+         AND pe2.event_type = 'completed'
+         AND pe2.created_at >= pe.created_at
+     )
+    THEN pe.visitor_id
+  END)::integer AS playing_now,
+  COUNT(DISTINCT CASE
+    WHEN (c.created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+    THEN c.visitor_id
+  END)::integer AS visits_today,
+  COUNT(DISTINCT CASE
+    WHEN pe.event_type = 'completed'
+     AND (pe.created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+    THEN pe.visitor_id
+  END)::integer AS completed_today
+FROM public.posts p
+LEFT JOIN public.checkins c ON c.post_id = p.id
+LEFT JOIN public.pos_events pe ON pe.post_id = p.id
+GROUP BY p.id, p.name
+ORDER BY p.id ASC;
+
+CREATE OR REPLACE VIEW public.v_park_visitor_summary AS
+SELECT
+  (
+    SELECT COUNT(DISTINCT vid)::integer FROM (
+      SELECT visitor_id AS vid FROM public.live_locations WHERE updated_at >= NOW() - INTERVAL '15 minutes'
+      UNION
+      SELECT visitor_id AS vid FROM public.checkins WHERE created_at >= NOW() - INTERVAL '15 minutes'
+      UNION
+      SELECT visitor_id AS vid FROM public.pos_events WHERE created_at >= NOW() - INTERVAL '15 minutes'
+    ) active_v
+  ) AS active_visitors_in_park,
+  (
+    SELECT COUNT(DISTINCT vid)::integer FROM (
+      SELECT visitor_id AS vid FROM public.live_locations WHERE (updated_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+      UNION
+      SELECT visitor_id AS vid FROM public.checkins WHERE (created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+      UNION
+      SELECT visitor_id AS vid FROM public.pos_events WHERE (created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+    ) today_v
+  ) AS total_visitors_today;`;
+
+    function showSqlBanner(message, isOk) {
+      const el = document.getElementById('sql-banner');
+      if (!el) return;
+      el.textContent = message;
+      el.className = `status-banner ${isOk ? 'is-ok' : 'is-err'}`;
+    }
+
+    async function copySqlSchema() {
+      try {
+        await navigator.clipboard.writeText(NESAMATE_SQL_SCHEMA);
+        showSqlBanner('SQL lengkap berhasil disalin ke clipboard! Tinggal paste di Supabase SQL Editor.', true);
+      } catch (err) {
+        showSqlBanner('Gagal menyalin otomatis. Silakan blok manual isi kotak SQL di atas.', false);
+      }
+    }
+
+    function downloadSqlSchema() {
+      const blob = new Blob([NESAMATE_SQL_SCHEMA], { type: 'application/sql;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'nesamate_schema.sql';
+      a.click();
+      URL.revokeObjectURL(url);
+      showSqlBanner('File nesamate_schema.sql berhasil diunduh.', true);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
+      const sqlPreview = document.getElementById('sql-schema-preview');
+      if (sqlPreview) sqlPreview.value = NESAMATE_SQL_SCHEMA;
       loadSetupStatus();
       loadSetupPosts();
       loadAdminVisitorsProgress();
