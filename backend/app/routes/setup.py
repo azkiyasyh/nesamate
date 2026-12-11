@@ -404,3 +404,79 @@ def complete_admin_quest(payload: CancelQuestPayload):
         raise
     except Exception as err:
         raise HTTPException(status_code=500, detail=f"Gagal menandai pos selesai: {err}") from err
+
+
+class PixoraConfigPayload(BaseModel):
+    config: Dict[str, Any]
+
+
+@router.get("/pixora-config")
+def get_pixora_config():
+    """Membaca konfigurasi AI & Drive Pixora (Pos 1) dari kolom posts.config di Supabase."""
+    try:
+        try:
+            from backend.app.services.supabase_service import supabase_service
+        except ImportError:
+            from app.services.supabase_service import supabase_service
+
+        if not supabase_service.is_configured():
+            return {"configured": False, "needs_migration": False, "config": {}}
+
+        try:
+            rows = supabase_service._request(
+                "GET",
+                "posts",
+                params={"id": "eq.1", "select": "id,config", "limit": "1"},
+            ) or []
+            cfg = (rows[0].get("config") if rows else None) or {}
+            return {"configured": True, "needs_migration": False, "config": cfg}
+        except Exception as db_err:
+            if "config" in str(db_err).lower():
+                return {"configured": True, "needs_migration": True, "config": {}}
+            raise
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Gagal memuat konfigurasi Pixora: {err}") from err
+
+
+@router.post("/pixora-config")
+def update_pixora_config(payload: PixoraConfigPayload):
+    """Menyimpan konfigurasi AI & Drive Pixora (Pos 1) ke posts.config agar dibaca via /api/pos/bootstrap."""
+    try:
+        try:
+            from backend.app.services.supabase_service import supabase_service
+        except ImportError:
+            from app.services.supabase_service import supabase_service
+
+        if not supabase_service.is_configured():
+            raise HTTPException(status_code=503, detail="Supabase belum dikonfigurasi.")
+
+        clean_cfg: Dict[str, Any] = {}
+        for k, v in (payload.config or {}).items():
+            key = str(k).strip()
+            if not key:
+                continue
+            clean_cfg[key] = v.strip() if isinstance(v, str) else v
+
+        try:
+            supabase_service._request(
+                "PATCH",
+                "posts",
+                params={"id": "eq.1"},
+                json_body={"config": clean_cfg},
+            )
+        except Exception as db_err:
+            if "config" in str(db_err).lower():
+                raise HTTPException(
+                    status_code=400,
+                    detail="Kolom 'config' belum ada di tabel posts. Jalankan di SQL Editor Supabase: ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS config jsonb DEFAULT '{}'::jsonb;",
+                ) from db_err
+            raise
+
+        return {
+            "success": True,
+            "message": "Konfigurasi Pixora (Pos 1) berhasil disimpan ke Supabase! Pixora otomatis membacanya lewat /api/pos/bootstrap.",
+        }
+    except HTTPException:
+        raise
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Gagal menyimpan konfigurasi Pixora: {err}") from err

@@ -442,4 +442,5 @@ def get_pos_bootstrap(x_pos_key: Optional[str] = Header(default=None)):
         "post_name": post.get("name") if post else f"Pos {pos_id}",
         "supabase_url": os.getenv("SUPABASE_URL", "").strip().rstrip("/"),
         "supabase_anon_key": os.getenv("SUPABASE_ANON_KEY", "").strip(),
+        "config": (post.get("config") if post else None) or {},
     }

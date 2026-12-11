@@ -483,6 +483,85 @@
       <div id="posts-banner" class="status-banner"></div>
     </div>
 
+    <!-- 4B. Konfigurasi AI & Drive Pixora (Pos 1) -->
+    <div class="section-card">
+      <h2 class="section-title">📸 4B. Konfigurasi AI &amp; Drive Pixora (Pos 1)</h2>
+      <div class="field-desc" style="margin-bottom: 12px;">
+        Semua setting AI (Bifrost / Colab), Render, Google Drive Musik, dan Admin Pixora disimpan terpusat di Supabase NesaMate (<code>posts.config</code>). Pixora cukup membaca <code>GET /api/pos/bootstrap</code> — jadi saat URL Colab berubah, cukup ganti di sini tanpa redeploy Pixora!
+      </div>
+      <details class="vercel-box">
+        <summary>⚙️ Buka Pengaturan Lengkap Pixora (Pos 1)</summary>
+        <div class="vercel-inner">
+          <div class="fields-grid">
+            <div class="field-box">
+              <div class="field-header"><span class="field-label">PHOTOBOOTH_ENGINE</span></div>
+              <select id="px-PHOTOBOOTH_ENGINE" class="field-select">
+                <option value="qwen">qwen (Bifrost / Qwen Default)</option>
+                <option value="bonsai">bonsai (Bonsai 4B)</option>
+                <option value="colab">colab (Google Colab)</option>
+              </select>
+            </div>
+
+            <div class="field-box">
+              <div class="field-header"><span class="field-label">Server Lab Bifrost (Utama)</span></div>
+              <div class="field-desc">URL, API Key, &amp; model default dari server Lab Bifrost.</div>
+              <input id="px-BIFROST_API_URL" type="url" class="field-input" placeholder="https://bifrost.hcm-lab.id/v1/chat/completions" style="margin-bottom:6px;" />
+              <div class="input-row" style="margin-bottom:6px;">
+                <input id="px-IMAGE_API_KEY" type="password" class="field-input" placeholder="sk-bf-..." autocomplete="off" />
+                <button type="button" class="btn-mini" onclick="toggleVis('px-IMAGE_API_KEY', this)">Lihat</button>
+              </div>
+              <input id="px-QWEN_BIFROST_MODEL" type="text" class="field-input" placeholder="vllm/Qwen/Qwen-Image-2.1" style="margin-bottom:6px;" />
+              <input id="px-BONSAI_IMAGE_MODEL" type="text" class="field-input" placeholder="vllm-omni/prism-ml/bonsai-image-ternary-4B-unpacked" />
+            </div>
+
+            <div class="field-box">
+              <div class="field-header"><span class="field-label">Google Colab AI (Ubah tiap restart Colab)</span></div>
+              <div class="field-desc">Tempel URL <code>trycloudflare.com</code> terbaru saat menjalankan Colab.</div>
+              <input id="px-IMAGE_HEALTH_URL" type="url" class="field-input" placeholder="https://....trycloudflare.com/health" style="margin-bottom:6px;" />
+              <input id="px-IMAGE_API_URL" type="url" class="field-input" placeholder="https://....trycloudflare.com/v1/chat/completions" style="margin-bottom:6px;" />
+              <input id="px-COLAB_IMAGE_MODEL" type="text" class="field-input" placeholder="addlabsviral/Qwen-Image-2.1-Turbo-4bit" />
+            </div>
+
+            <div class="field-box">
+              <div class="field-header"><span class="field-label">Pengaturan Render</span></div>
+              <div class="input-row" style="margin-bottom:6px;">
+                <input id="px-BONSAI_API_STEPS" type="number" class="field-input" placeholder="Steps (4)" />
+                <input id="px-IMAGE_API_MODE" type="text" class="field-input" placeholder="Mode (grid)" />
+              </div>
+              <div class="input-row">
+                <input id="px-IMAGE_API_GRID_WIDTH" type="number" class="field-input" placeholder="Width (512)" />
+                <input id="px-IMAGE_API_GRID_HEIGHT" type="number" class="field-input" placeholder="Height (384)" />
+              </div>
+            </div>
+
+            <div class="field-box">
+              <div class="field-header"><span class="field-label">Google Drive &amp; Video Musik (15 Detik)</span></div>
+              <input id="px-GAS_WEBHOOK_URL" type="url" class="field-input" placeholder="https://script.google.com/macros/s/.../exec" style="margin-bottom:6px;" />
+              <div class="input-row">
+                <select id="px-MUSIC_VIDEO_ENABLED" class="field-select" style="max-width:160px;">
+                  <option value="true">Musik: true</option>
+                  <option value="false">Musik: false</option>
+                </select>
+                <input id="px-MUSIC_GDRIVE_FOLDER_ID" type="text" class="field-input" placeholder="GDrive Folder ID" />
+              </div>
+            </div>
+
+            <div class="field-box">
+              <div class="field-header"><span class="field-label">Admin Dashboard Pixora</span></div>
+              <input id="px-ADMIN_EMAILS" type="text" class="field-input" placeholder="email1@gmail.com,email2@gmail.com" style="margin-bottom:6px;" />
+              <input id="px-ADMIN_PIN" type="text" class="field-input" placeholder="PIN Admin Pixora (misal: 1234)" />
+            </div>
+          </div>
+
+          <div class="actions-bar">
+            <button id="btn-save-pixora" type="button" class="btn-action btn-primary" onclick="savePixoraConfig()">💾 Simpan Config Pixora</button>
+            <button type="button" class="btn-action" onclick="copyPixoraEnv()">📋 Copy .env Pixora</button>
+          </div>
+          <div id="pixora-banner" class="status-banner"></div>
+        </div>
+      </details>
+    </div>
+
     <!-- 5. Aksi Simpan & Ekspor -->
     <div class="section-card">
       <h2 class="section-title">🚀 5. Tes, Simpan &amp; Deploy</h2>
@@ -968,9 +1047,12 @@ CREATE TABLE IF NOT EXISTS public.posts (
   lng double precision NOT NULL,
   arrive_radius_m integer NOT NULL DEFAULT 30,
   external_url text,
+  config jsonb DEFAULT '{}'::jsonb,
   created_at timestamp with time zone NOT NULL DEFAULT now(),
   CONSTRAINT posts_pkey PRIMARY KEY (id)
 );
+
+ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS config jsonb DEFAULT '{}'::jsonb;
 
 CREATE TABLE IF NOT EXISTS public.post_secrets (
   post_id integer NOT NULL,
@@ -1177,11 +1259,101 @@ SELECT
       showSqlBanner('File nesamate_schema.sql berhasil diunduh.', true);
     }
 
+    const PIXORA_KEYS = [
+      'PHOTOBOOTH_ENGINE',
+      'BIFROST_API_URL',
+      'IMAGE_API_KEY',
+      'QWEN_BIFROST_MODEL',
+      'BONSAI_IMAGE_MODEL',
+      'IMAGE_HEALTH_URL',
+      'IMAGE_API_URL',
+      'COLAB_IMAGE_MODEL',
+      'BONSAI_API_STEPS',
+      'IMAGE_API_MODE',
+      'IMAGE_API_GRID_WIDTH',
+      'IMAGE_API_GRID_HEIGHT',
+      'GAS_WEBHOOK_URL',
+      'MUSIC_VIDEO_ENABLED',
+      'MUSIC_GDRIVE_FOLDER_ID',
+      'ADMIN_EMAILS',
+      'ADMIN_PIN'
+    ];
+
+    function showPixoraBanner(message, isOk) {
+      const el = document.getElementById('pixora-banner');
+      if (!el) return;
+      el.textContent = message;
+      el.className = `status-banner ${isOk ? 'is-ok' : 'is-err'}`;
+    }
+
+    async function loadPixoraConfig() {
+      try {
+        const res = await fetch(`${API_BASE}/setup/pixora-config`);
+        const data = await res.json();
+        if (data.needs_migration) {
+          showPixoraBanner("Kolom 'config' belum ada di tabel posts Supabase. Jalankan: ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS config jsonb DEFAULT '{}'::jsonb;", false);
+          return;
+        }
+        const cfg = data.config || {};
+        PIXORA_KEYS.forEach(k => {
+          const el = document.getElementById(`px-${k}`);
+          if (el && cfg[k] !== undefined && cfg[k] !== null) {
+            el.value = String(cfg[k]);
+          }
+        });
+      } catch (err) {
+        // Silent jika Supabase belum diset
+      }
+    }
+
+    function collectPixoraValues() {
+      const cfg = {};
+      PIXORA_KEYS.forEach(k => {
+        const el = document.getElementById(`px-${k}`);
+        if (el && el.value.trim() !== '') {
+          cfg[k] = el.value.trim();
+        }
+      });
+      return cfg;
+    }
+
+    async function savePixoraConfig() {
+      const btn = document.getElementById('btn-save-pixora');
+      btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/setup/pixora-config`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ config: collectPixoraValues() })
+        });
+        const data = await res.json();
+        showPixoraBanner(res.ok ? (data.message || 'Tersimpan!') : (data.detail || 'Gagal menyimpan config Pixora.'), res.ok);
+      } catch (err) {
+        showPixoraBanner(`Gagal menghubungi server: ${err.message}`, false);
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function copyPixoraEnv() {
+      const cfg = collectPixoraValues();
+      const lines = PIXORA_KEYS.filter(k => cfg[k] !== undefined).map(k => `${k}=${cfg[k]}`);
+      lines.push('NESAMATE_API_BASE=https://nesamate.vercel.app/api');
+      lines.push('NESAMATE_POS_KEY=nesa-pos-1-secret-key');
+      try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        showPixoraBanner('Format .env Pixora berhasil disalin ke clipboard!', true);
+      } catch (err) {
+        showPixoraBanner('Gagal menyalin otomatis ke clipboard.', false);
+      }
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       const sqlPreview = document.getElementById('sql-schema-preview');
       if (sqlPreview) sqlPreview.value = NESAMATE_SQL_SCHEMA;
       loadSetupStatus();
       loadSetupPosts();
+      loadPixoraConfig();
       loadAdminVisitorsProgress();
     });
   </script>
