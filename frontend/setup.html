@@ -304,6 +304,9 @@
       <p class="subtitle">
         Gunakan halaman ini saat memindahkan atau menyerahkan proyek NesaMate ke akun baru. Isi API key di bawah, uji koneksinya, lalu simpan ke lokal atau salin ke Environment Variables Vercel.
       </p>
+      <div id="active-db-banner" style="margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: rgba(30, 59, 47, 0.08); border: 1px solid var(--border); font-size: 12.5px; font-weight: 700; color: var(--primary); word-break: break-all;">
+        🗄️ Database Aktif Saat Ini: Memeriksa...
+      </div>
     </div>
 
     <!-- 1. AI & Aplikasi -->
@@ -712,6 +715,22 @@
         if (saveLocalBtn && !data.can_save_local) {
           saveLocalBtn.disabled = true;
           saveLocalBtn.title = 'Simpan file lokal hanya tersedia saat dijalankan di localhost.';
+        }
+
+        const dbBanner = document.getElementById('active-db-banner');
+        if (dbBanner) {
+          if (data.active_supabase_url) {
+            const refText = data.active_supabase_ref ? ` (Project ID: ${data.active_supabase_ref})` : '';
+            dbBanner.textContent = `🗄️ Database Aktif Saat Ini: ${data.active_supabase_url}${refText}`;
+            dbBanner.style.background = '#dcfce7';
+            dbBanner.style.color = '#166534';
+            dbBanner.style.borderColor = '#86efac';
+          } else {
+            dbBanner.textContent = '🗄️ Database Aktif Saat Ini: Belum terhubung (SUPABASE_URL kosong)';
+            dbBanner.style.background = '#fef3c7';
+            dbBanner.style.color = '#92400e';
+            dbBanner.style.borderColor = '#fde68a';
+          }
         }
 
         const cfg = data.configured || {};

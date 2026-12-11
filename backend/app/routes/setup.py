@@ -46,10 +46,21 @@ def _is_vercel_runtime() -> bool:
 def get_setup_status():
     """Mengembalikan status apakah variabel env sudah terisi (tanpa membocorkan nilainya)."""
     status_map = {key: bool(os.getenv(key, "").strip()) for key in ALLOWED_ENV_KEYS}
+    sb_url = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+    sb_ref = ""
+    if sb_url:
+        try:
+            host = sb_url.split("://", 1)[-1].split("/", 1)[0]
+            sb_ref = host.split(".")[0] if host else ""
+        except Exception:
+            sb_ref = ""
     return {
         "is_vercel": _is_vercel_runtime(),
         "can_save_local": not _is_vercel_runtime(),
         "configured": status_map,
+        "active_supabase_url": sb_url,
+        "active_supabase_ref": sb_ref,
+        "active_ussc_url": os.getenv("USSC_SUPABASE_URL", "").strip().rstrip("/"),
     }
 
 
