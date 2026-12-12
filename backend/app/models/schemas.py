@@ -126,6 +126,12 @@ class PosVerifyResponse(BaseModel):
     post_id: int
     display_name: Optional[str] = None
     email: Optional[str] = None
+    has_started: bool = False
+    has_completed: bool = False
+    started_at: Optional[str] = None
+    completed_at: Optional[str] = None
+    completed_score: Optional[float] = None
+    completed_duration_s: Optional[int] = None
 
 
 class PosEventRequest(BaseModel):
@@ -144,6 +150,7 @@ class PosEventResponse(BaseModel):
     event_id: str
     event_type: str
     duplicate: bool = False
+    already_completed: bool = False
 
 
 class LiveLocationRequest(BaseModel):

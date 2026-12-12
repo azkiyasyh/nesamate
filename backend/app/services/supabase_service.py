@@ -277,6 +277,30 @@ class SupabaseService:
         )
         return {"inserted": len(rows) > 0, "event": rows[0] if rows else None}
 
+    def get_visitor_pos_quest_status(self, visitor_id: int, post_id: int) -> Dict[str, Any]:
+        """Mengembalikan status mulai/selesai quest visitor pada satu pos dari pos_events."""
+        rows = self._request(
+            "GET",
+            "pos_events",
+            params={
+                "visitor_id": f"eq.{int(visitor_id)}",
+                "post_id": f"eq.{int(post_id)}",
+                "select": "event_type,score,duration_s,created_at",
+                "order": "created_at.asc",
+            },
+        ) or []
+
+        started_row = next((r for r in rows if r.get("event_type") == "started"), None)
+        completed_row = next((r for r in rows if r.get("event_type") == "completed"), None)
+        return {
+            "has_started": bool(started_row or completed_row),
+            "has_completed": bool(completed_row),
+            "started_at": started_row.get("created_at") if started_row else None,
+            "completed_at": completed_row.get("created_at") if completed_row else None,
+            "completed_score": completed_row.get("score") if completed_row else None,
+            "completed_duration_s": completed_row.get("duration_s") if completed_row else None,
+        }
+
     def upsert_live_location(self, visitor_id: int, lat: float, lng: float) -> Dict[str, Any]:
         from datetime import datetime, timezone
 

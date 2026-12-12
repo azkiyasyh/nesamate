@@ -375,13 +375,40 @@ def verify_pos_token(req: PosVerifyRequest, x_pos_key: Optional[str] = Header(de
     if not visitor:
         raise HTTPException(status_code=404, detail="Data pengunjung tidak ditemukan.")
 
+    quest_status = supabase_service.get_visitor_pos_quest_status(visitor_id, pos_id)
     return PosVerifyResponse(
         valid=True,
         visitor_id=visitor_id,
         post_id=pos_id,
         display_name=visitor.get("display_name"),
         email=claims.get("email"),
+        has_started=quest_status["has_started"],
+        has_completed=quest_status["has_completed"],
+        started_at=quest_status["started_at"],
+        completed_at=quest_status["completed_at"],
+        completed_score=quest_status["completed_score"],
+        completed_duration_s=quest_status["completed_duration_s"],
     )
+
+
+@router.get("/pos/status")
+def get_pos_visitor_status(visitor_id: int, x_pos_key: Optional[str] = Header(default=None)):
+    """
+    Dipanggil backend pos (misal ANIMORA) untuk memeriksa status Quest visitor pada pos tersebut
+    tanpa memerlukan token JWT baru (mencegah percobaan ulang lintas perangkat / hapus LocalStorage).
+    """
+    pos_id = _authenticate_pos(x_pos_key)
+    visitor = supabase_service.get_visitor(visitor_id)
+    if not visitor:
+        raise HTTPException(status_code=404, detail="Pengunjung tidak ditemukan.")
+
+    quest_status = supabase_service.get_visitor_pos_quest_status(visitor_id, pos_id)
+    return {
+        "visitor_id": int(visitor_id),
+        "post_id": pos_id,
+        "display_name": visitor.get("display_name"),
+        **quest_status,
+    }
 
 
 @router.post("/pos/event", response_model=PosEventResponse)
@@ -389,6 +416,7 @@ def ingest_pos_event(req: PosEventRequest, x_pos_key: Optional[str] = Header(def
     """
     Dipanggil backend pos untuk melaporkan event (started, completed, dll) ke pos_events.
     Idempoten berdasarkan pasangan unik (post_id, event_id).
+    Untuk Pos 5 (ANIMORA), 1 visitor hanya boleh menyelesaikan Quest 1 kali kecuali di-reset panitia.
     """
     pos_id = _authenticate_pos(x_pos_key)
 
@@ -396,11 +424,27 @@ def ingest_pos_event(req: PosEventRequest, x_pos_key: Optional[str] = Header(def
     if not visitor:
         raise HTTPException(status_code=404, detail="Pengunjung tidak ditemukan.")
 
+    clean_event_id = req.event_id.strip()
+    clean_event_type = req.event_type.strip()
+
+    if pos_id == 5 and clean_event_type in ("started", "completed"):
+        quest_status = supabase_service.get_visitor_pos_quest_status(req.visitor_id, pos_id)
+        if quest_status["has_completed"]:
+            return PosEventResponse(
+                success=False,
+                post_id=pos_id,
+                visitor_id=req.visitor_id,
+                event_id=clean_event_id,
+                event_type=clean_event_type,
+                duplicate=True,
+                already_completed=True,
+            )
+
     res = supabase_service.insert_pos_event(
         post_id=pos_id,
         visitor_id=req.visitor_id,
-        event_id=req.event_id.strip(),
-        event_type=req.event_type.strip(),
+        event_id=clean_event_id,
+        event_type=clean_event_type,
         score=req.score,
         duration_s=req.duration_s,
         payload=req.payload,
@@ -409,9 +453,10 @@ def ingest_pos_event(req: PosEventRequest, x_pos_key: Optional[str] = Header(def
         success=True,
         post_id=pos_id,
         visitor_id=req.visitor_id,
-        event_id=req.event_id.strip(),
-        event_type=req.event_type.strip(),
+        event_id=clean_event_id,
+        event_type=clean_event_type,
         duplicate=not res["inserted"],
+        already_completed=False,
     )
 
 
