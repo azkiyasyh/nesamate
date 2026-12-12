@@ -285,17 +285,24 @@ class SupabaseService:
             params={
                 "visitor_id": f"eq.{int(visitor_id)}",
                 "post_id": f"eq.{int(post_id)}",
-                "select": "event_type,score,duration_s,created_at",
+                "select": "event_id,event_type,score,duration_s,payload,created_at",
                 "order": "created_at.asc",
             },
         ) or []
 
         started_row = next((r for r in rows if r.get("event_type") == "started"), None)
         completed_row = next((r for r in rows if r.get("event_type") == "completed"), None)
+        started_payload = started_row.get("payload") if started_row else None
+        if not isinstance(started_payload, dict):
+            started_payload = {}
+        started_session_id = started_payload.get("session_id")
         return {
             "has_started": bool(started_row or completed_row),
             "has_completed": bool(completed_row),
             "started_at": started_row.get("created_at") if started_row else None,
+            "session_id": started_session_id,
+            "started_session_id": started_session_id,
+            "started_payload": started_payload if started_row else None,
             "completed_at": completed_row.get("created_at") if completed_row else None,
             "completed_score": completed_row.get("score") if completed_row else None,
             "completed_duration_s": completed_row.get("duration_s") if completed_row else None,
