@@ -1,9 +1,10 @@
+import hmac
 import os
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 import httpx
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel
 
 router = APIRouter(prefix="/api/setup", tags=["Setup"])
@@ -40,6 +41,24 @@ class PushVercelPayload(BaseModel):
 
 def _is_vercel_runtime() -> bool:
     return bool(os.getenv("VERCEL") or os.getenv("VERCEL_ENV"))
+
+
+def _require_admin_pin(x_admin_pin: Optional[str] = None, body_pin: Optional[str] = None) -> None:
+    expected = os.getenv("ADMIN_PIN", "").strip() or "1234"
+    provided = (x_admin_pin or body_pin or "").strip()
+    if not provided or not hmac.compare_digest(provided, expected):
+        raise HTTPException(status_code=401, detail="PIN Admin tidak valid. Silakan login ulang.")
+
+
+class AdminLoginPayload(BaseModel):
+    admin_pin: str
+
+
+@router.post("/admin-login")
+def admin_login(payload: AdminLoginPayload):
+    """Memverifikasi PIN Admin untuk membuka halaman Setup Wizard."""
+    _require_admin_pin(body_pin=payload.admin_pin)
+    return {"ok": True, "message": "Login admin berhasil."}
 
 
 @router.get("/status")
@@ -147,8 +166,13 @@ def test_connections(payload: SetupEnvPayload):
 
 
 @router.post("/save-local")
-def save_local_env(payload: SetupEnvPayload, request: Request):
+def save_local_env(
+    payload: SetupEnvPayload,
+    request: Request,
+    x_admin_pin: Optional[str] = Header(default=None),
+):
     """Menulis file backend/.env saat dijalankan secara lokal (diblokir di Vercel / non-localhost)."""
+    _require_admin_pin(x_admin_pin)
     if _is_vercel_runtime():
         raise HTTPException(
             status_code=403,
@@ -203,8 +227,12 @@ def save_local_env(payload: SetupEnvPayload, request: Request):
 
 
 @router.post("/push-vercel")
-def push_env_to_vercel(payload: PushVercelPayload):
+def push_env_to_vercel(
+    payload: PushVercelPayload,
+    x_admin_pin: Optional[str] = Header(default=None),
+):
     """Mengirim Environment Variables langsung ke project Vercel client menggunakan Vercel REST API."""
+    _require_admin_pin(x_admin_pin)
     token = (payload.vercel_token or "").strip()
     project_id = (payload.project_id or "").strip()
     team_id = (payload.team_id or "").strip()
@@ -292,8 +320,12 @@ def get_setup_posts():
 
 
 @router.post("/posts")
-def update_setup_posts(payload: UpdatePostsPayload):
+def update_setup_posts(
+    payload: UpdatePostsPayload,
+    x_admin_pin: Optional[str] = Header(default=None),
+):
     """Memperbarui external_url Pos 1-6 di Supabase dari halaman Setup Wizard."""
+    _require_admin_pin(x_admin_pin, payload.admin_pin)
     try:
         try:
             from backend.app.services.supabase_service import supabase_service
@@ -338,8 +370,9 @@ class CancelQuestPayload(BaseModel):
 
 
 @router.get("/visitors-progress")
-def get_admin_visitors_progress():
+def get_admin_visitors_progress(x_admin_pin: Optional[str] = Header(default=None)):
     """Melihat daftar pengunjung terbaru beserta status quest Pos 1-6 (untuk fitur Cancel Quest Admin)."""
+    _require_admin_pin(x_admin_pin)
     try:
         try:
             from backend.app.services.supabase_service import supabase_service
@@ -354,8 +387,12 @@ def get_admin_visitors_progress():
 
 
 @router.post("/quest/cancel")
-def cancel_admin_quest(payload: CancelQuestPayload):
+def cancel_admin_quest(
+    payload: CancelQuestPayload,
+    x_admin_pin: Optional[str] = Header(default=None),
+):
     """Membatalkan / mereset status quest pos tertentu (atau seluruh pos) milik seorang pengunjung."""
+    _require_admin_pin(x_admin_pin, payload.admin_pin)
     try:
         try:
             from backend.app.services.supabase_service import supabase_service
@@ -379,8 +416,12 @@ def cancel_admin_quest(payload: CancelQuestPayload):
 
 
 @router.post("/quest/complete")
-def complete_admin_quest(payload: CancelQuestPayload):
+def complete_admin_quest(
+    payload: CancelQuestPayload,
+    x_admin_pin: Optional[str] = Header(default=None),
+):
     """Menandai pos tertentu sebagai selesai (completed) secara manual oleh admin."""
+    _require_admin_pin(x_admin_pin, payload.admin_pin)
     if not payload.post_id or int(payload.post_id) < 1 or int(payload.post_id) > 6:
         raise HTTPException(status_code=400, detail="post_id (1-6) wajib diisi.")
 
@@ -422,8 +463,9 @@ class PixoraConfigPayload(BaseModel):
 
 
 @router.get("/pixora-config")
-def get_pixora_config():
+def get_pixora_config(x_admin_pin: Optional[str] = Header(default=None)):
     """Membaca konfigurasi AI & Drive Pixora (Pos 1) dari kolom posts.config di Supabase."""
+    _require_admin_pin(x_admin_pin)
     try:
         try:
             from backend.app.services.supabase_service import supabase_service
@@ -450,8 +492,12 @@ def get_pixora_config():
 
 
 @router.post("/pixora-config")
-def update_pixora_config(payload: PixoraConfigPayload):
+def update_pixora_config(
+    payload: PixoraConfigPayload,
+    x_admin_pin: Optional[str] = Header(default=None),
+):
     """Menyimpan konfigurasi AI & Drive Pixora (Pos 1) ke posts.config agar dibaca via /api/pos/bootstrap."""
+    _require_admin_pin(x_admin_pin)
     try:
         try:
             from backend.app.services.supabase_service import supabase_service

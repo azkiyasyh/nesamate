@@ -292,13 +292,33 @@
   </style>
 </head>
 <body>
-  <div class="container">
+  <div id="admin-lock-screen" style="max-width:420px;margin:48px auto;background:var(--cream);border:2px solid var(--gold);border-radius:22px;padding:26px 24px;box-shadow:0 18px 40px rgba(0,0,0,0.32);">
+    <span class="badge-pill">🛡️ Area Admin NesaMate</span>
+    <h1 style="margin:12px 0 6px;font-size:21px;">Login Admin Setup</h1>
+    <p class="subtitle" style="margin-bottom:14px;">
+      Masukkan <b>ADMIN_PIN</b> untuk membuka konfigurasi database, API key, Pixora, dan kontrol quest pengunjung.
+    </p>
+    <div class="input-row" style="margin-bottom:10px;">
+      <input id="admin-pin-input" type="password" class="field-input" placeholder="Masukkan PIN Admin (default: 1234)..." autocomplete="off" onkeydown="if(event.key==='Enter') unlockAdminSetup()" />
+      <button type="button" class="btn-mini" onclick="toggleVis('admin-pin-input', this)">Lihat</button>
+    </div>
+    <button id="btn-admin-login" type="button" class="btn-action btn-primary" style="width:100%;" onclick="unlockAdminSetup()">🔓 Masuk Admin Setup</button>
+    <div id="admin-login-err" class="status-banner"></div>
+    <div style="margin-top:14px;text-align:center;">
+      <a href="/" style="color:var(--muted);font-size:12.5px;font-weight:700;text-decoration:none;">← Kembali ke Aplikasi NesaMate</a>
+    </div>
+  </div>
+
+  <div id="setup-main-container" class="container" style="display:none;">
     <a href="/" class="back-link">← Kembali ke Aplikasi NesaMate</a>
 
     <div class="hero-card">
       <div class="hero-top">
         <span class="badge-pill">🦌 NesaMate Setup Wizard</span>
-        <span id="runtime-mode-chip" class="runtime-chip">Memeriksa server...</span>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="runtime-mode-chip" class="runtime-chip">Memeriksa server...</span>
+          <button type="button" class="btn-mini" onclick="lockAdminSetup()">🔒 Kunci Admin</button>
+        </div>
       </div>
       <h1>Konfigurasi Environment (.env)</h1>
       <p class="subtitle">
@@ -817,7 +837,7 @@
       try {
         const res = await fetch(`${API_BASE}/setup/save-local`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: adminHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ values: collectValues() })
         });
         const data = await res.json();
@@ -844,7 +864,7 @@
       try {
         const res = await fetch(`${API_BASE}/setup/push-vercel`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: adminHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({
             vercel_token: token,
             project_id: project,
@@ -936,8 +956,8 @@
       try {
         const res = await fetch(`${API_BASE}/setup/posts`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ admin_pin: pin, posts })
+          headers: adminHeaders({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ admin_pin: getAdminPin() || pin, posts })
         });
         const data = await res.json();
         if (banner) {
@@ -960,7 +980,9 @@
       if (!listEl) return;
 
       try {
-        const res = await fetch(`${API_BASE}/setup/visitors-progress`);
+        const res = await fetch(`${API_BASE}/setup/visitors-progress`, {
+          headers: adminHeaders()
+        });
         const data = await res.json();
         if (!res.ok) {
           if (banner) {
@@ -1012,7 +1034,7 @@
       try {
         const res = await fetch(`${API_BASE}/setup/quest/cancel`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: adminHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ visitor_id: visitorId, post_id: postId })
         });
         const data = await res.json();
@@ -1036,7 +1058,7 @@
       try {
         const res = await fetch(`${API_BASE}/setup/quest/complete`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: adminHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ visitor_id: visitorId, post_id: postId })
         });
         const data = await res.json();
@@ -1345,7 +1367,9 @@ SELECT
 
     async function loadPixoraConfig() {
       try {
-        const res = await fetch(`${API_BASE}/setup/pixora-config`);
+        const res = await fetch(`${API_BASE}/setup/pixora-config`, {
+          headers: adminHeaders()
+        });
         const data = await res.json();
         if (data.needs_migration) {
           showPixoraBanner("Kolom 'config' belum ada di tabel posts Supabase. Jalankan: ALTER TABLE public.posts ADD COLUMN IF NOT EXISTS config jsonb DEFAULT '{}'::jsonb;", false);
@@ -1380,7 +1404,7 @@ SELECT
       try {
         const res = await fetch(`${API_BASE}/setup/pixora-config`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: adminHeaders({ 'Content-Type': 'application/json' }),
           body: JSON.stringify({ config: collectPixoraValues() })
         });
         const data = await res.json();
@@ -1405,13 +1429,86 @@ SELECT
       }
     }
 
+    function getAdminPin() {
+      return sessionStorage.getItem('nesamate_admin_pin') || '';
+    }
+
+    function adminHeaders(extra = {}) {
+      const pin = getAdminPin();
+      return pin ? { ...extra, 'x-admin-pin': pin } : { ...extra };
+    }
+
+    function showAdminUI(unlocked) {
+      const lockEl = document.getElementById('admin-lock-screen');
+      const mainEl = document.getElementById('setup-main-container');
+      if (lockEl) lockEl.style.display = unlocked ? 'none' : 'block';
+      if (mainEl) mainEl.style.display = unlocked ? 'flex' : 'none';
+    }
+
+    async function unlockAdminSetup(pinOverride = null) {
+      const input = document.getElementById('admin-pin-input');
+      const errEl = document.getElementById('admin-login-err');
+      const btn = document.getElementById('btn-admin-login');
+      const pin = (pinOverride !== null ? pinOverride : (input ? input.value : '')).trim();
+      if (!pin) {
+        if (errEl) {
+          errEl.textContent = 'PIN Admin wajib diisi.';
+          errEl.className = 'status-banner is-err';
+        }
+        return false;
+      }
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch(`${API_BASE}/setup/admin-login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ admin_pin: pin })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          sessionStorage.removeItem('nesamate_admin_pin');
+          showAdminUI(false);
+          if (errEl) {
+            errEl.textContent = data.detail || 'PIN Admin salah.';
+            errEl.className = 'status-banner is-err';
+          }
+          return false;
+        }
+        sessionStorage.setItem('nesamate_admin_pin', pin);
+        if (errEl) errEl.className = 'status-banner';
+        showAdminUI(true);
+        loadSetupStatus();
+        loadSetupPosts();
+        loadPixoraConfig();
+        loadAdminVisitorsProgress();
+        return true;
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = `Gagal menghubungi server: ${err.message}`;
+          errEl.className = 'status-banner is-err';
+        }
+        return false;
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    function lockAdminSetup() {
+      sessionStorage.removeItem('nesamate_admin_pin');
+      const input = document.getElementById('admin-pin-input');
+      if (input) input.value = '';
+      showAdminUI(false);
+    }
+
     document.addEventListener('DOMContentLoaded', () => {
       const sqlPreview = document.getElementById('sql-schema-preview');
       if (sqlPreview) sqlPreview.value = NESAMATE_SQL_SCHEMA;
-      loadSetupStatus();
-      loadSetupPosts();
-      loadPixoraConfig();
-      loadAdminVisitorsProgress();
+      const savedPin = getAdminPin();
+      if (savedPin) {
+        unlockAdminSetup(savedPin);
+      } else {
+        showAdminUI(false);
+      }
     });
   </script>
 </body>
