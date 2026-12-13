@@ -1148,6 +1148,44 @@ CREATE TABLE IF NOT EXISTS public.feedback (
   CONSTRAINT feedback_post_id_fkey FOREIGN KEY (post_id) REFERENCES public.posts(id) ON DELETE CASCADE
 );
 
+-- 1B. Tabel SmartPark Vision (Pos 6: CCTV TPST & CCTV Hutan Kota)
+CREATE TABLE IF NOT EXISTS public.tpst_activity_logs (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  recorded_at timestamp with time zone NOT NULL DEFAULT now(),
+  location text NOT NULL,
+  sheet_target text,
+  status text NOT NULL,
+  motion_score double precision DEFAULT 0,
+  person_detected boolean DEFAULT false,
+  threshold double precision DEFAULT 0.0085,
+  note text,
+  CONSTRAINT tpst_activity_logs_pkey PRIMARY KEY (id)
+);
+
+CREATE TABLE IF NOT EXISTS public.smartpark_cctv_logs (
+  id bigint GENERATED ALWAYS AS IDENTITY NOT NULL,
+  created_at timestamp with time zone NOT NULL DEFAULT now(),
+  recorded_at timestamp with time zone NOT NULL DEFAULT now(),
+  location text NOT NULL,
+  activities text NOT NULL,
+  accuracy numeric DEFAULT 0,
+  total_people integer NOT NULL DEFAULT 0,
+  CONSTRAINT smartpark_cctv_logs_pkey PRIMARY KEY (id)
+);
+
+ALTER TABLE public.tpst_activity_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow public read tpst_activity_logs" ON public.tpst_activity_logs;
+CREATE POLICY "Allow public read tpst_activity_logs" ON public.tpst_activity_logs FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS "Allow public insert tpst_activity_logs" ON public.tpst_activity_logs;
+CREATE POLICY "Allow public insert tpst_activity_logs" ON public.tpst_activity_logs FOR INSERT TO anon, authenticated WITH CHECK (true);
+
+ALTER TABLE public.smartpark_cctv_logs ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow public read smartpark_cctv_logs" ON public.smartpark_cctv_logs;
+CREATE POLICY "Allow public read smartpark_cctv_logs" ON public.smartpark_cctv_logs FOR SELECT TO anon, authenticated USING (true);
+DROP POLICY IF EXISTS "Allow public insert smartpark_cctv_logs" ON public.smartpark_cctv_logs;
+CREATE POLICY "Allow public insert smartpark_cctv_logs" ON public.smartpark_cctv_logs FOR INSERT TO anon, authenticated WITH CHECK (true);
+
 -- 2. Data Awal Pos 1–6 (URL bisa diubah lewat Bagian 4 Setup Wizard)
 INSERT INTO public.posts (id, name, lat, lng, arrive_radius_m, external_url) VALUES
   (1, 'Pos 1: Pixora', -7.300603, 112.670254, 30, NULL),

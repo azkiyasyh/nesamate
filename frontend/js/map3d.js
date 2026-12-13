@@ -303,7 +303,7 @@ class Nesa3DMapManager {
   }
 
   /**
-   * Memuat file model 3D (3d maps.glb) dengan GLTFLoader
+   * Memuat file model 3D (map baru.glb) dengan GLTFLoader
    */
   loadModel() {
     if (typeof THREE.GLTFLoader === 'undefined') {
@@ -325,8 +325,8 @@ class Nesa3DMapManager {
     const loader = new THREE.GLTFLoader();
 
     // Path asset sebenarnya di dalam project website (cache-busted untuk asset 3D terbaru)
-    const assetPath = 'assets/3d%20maps.glb?v=2.1.0';
-    const fallbackPath = 'assets/3d maps.glb?v=2.1.0';
+    const assetPath = 'assets/map%20baru.glb?v=2.2.0';
+    const fallbackPath = 'assets/map baru.glb?v=2.2.0';
 
     const loadAttempt = (path) => {
       loader.load(
@@ -407,7 +407,7 @@ class Nesa3DMapManager {
             this.isLoading = false;
             this.loadError = error;
             this.hideLoadingUI();
-            this.showErrorUI('Gagal memuat file "3d maps.glb". Pastikan file model 3D tersedia di folder "assets/".');
+            this.showErrorUI('Gagal memuat file "map baru.glb". Pastikan file model 3D tersedia di folder "assets/".');
           }
         }
       );
