@@ -494,3 +494,104 @@ def get_pos_bootstrap(x_pos_key: Optional[str] = Header(default=None)):
         "ussc_supabase_key": os.getenv("USSC_SUPABASE_KEY", "").strip(),
         "config": (post.get("config") if post else None) or {},
     }
+
+
+@router.get("/pos/leaderboard")
+def get_pos_leaderboard(
+    aggregate: str = "best",
+    limit: int = 50,
+    x_pos_key: Optional[str] = Header(default=None),
+):
+    """
+    Mengembalikan papan peringkat (leaderboard) khusus untuk pos pemilik x-pos-key
+    dari tabel pos_events (event_type='completed').
+    - aggregate='best' (default): skor tertinggi per visitor_id
+    - aggregate='sum': total penjumlahan skor semua event completed per visitor_id
+    """
+    pos_id = _authenticate_pos(x_pos_key)
+    agg = (aggregate or "best").strip().lower()
+    if agg not in ("best", "sum"):
+        agg = "best"
+    safe_limit = max(1, min(int(limit or 50), 200))
+
+    events = supabase_service._request(
+        "GET",
+        "pos_events",
+        params={
+            "post_id": f"eq.{pos_id}",
+            "event_type": "eq.completed",
+            "select": "visitor_id,score,duration_s,payload,created_at",
+            "order": "created_at.asc",
+            "limit": "1000",
+        },
+    ) or []
+
+    if not events:
+        return {"post_id": pos_id, "scope": "post", "aggregate": agg, "leaderboard": []}
+
+    visitor_ids = sorted({int(ev["visitor_id"]) for ev in events if ev.get("visitor_id") is not None})
+    visitors_map = {}
+    if visitor_ids:
+        v_rows = supabase_service._request(
+            "GET",
+            "visitors",
+            params={
+                "id": f"in.({','.join(str(v) for v in visitor_ids)})",
+                "select": "id,display_name",
+            },
+        ) or []
+        visitors_map = {int(v["id"]): (v.get("display_name") or f"Pengunjung #{v['id']}") for v in v_rows}
+
+    grouped = {}
+    for ev in events:
+        vid = int(ev["visitor_id"])
+        sc = float(ev["score"]) if ev.get("score") is not None else 0.0
+        dur = int(ev["duration_s"]) if ev.get("duration_s") is not None else None
+        payload = ev.get("payload")
+        created_at = ev.get("created_at") or ""
+
+        if vid not in grouped:
+            grouped[vid] = {
+                "visitor_id": vid,
+                "display_name": visitors_map.get(vid, f"Pengunjung #{vid}"),
+                "score": sc,
+                "duration_s": dur,
+                "attempts": 1,
+                "payload": payload,
+                "achieved_at": created_at,
+            }
+            continue
+
+        cur = grouped[vid]
+        cur["attempts"] += 1
+        if agg == "sum":
+            cur["score"] += sc
+            if dur is not None:
+                cur["duration_s"] = (cur["duration_s"] or 0) + dur
+            cur["payload"] = payload
+            cur["achieved_at"] = created_at
+        else:
+            cur_dur = cur["duration_s"] if cur["duration_s"] is not None else 10**9
+            new_dur = dur if dur is not None else 10**9
+            if sc > cur["score"] or (sc == cur["score"] and new_dur < cur_dur):
+                cur["score"] = sc
+                cur["duration_s"] = dur
+                cur["payload"] = payload
+                cur["achieved_at"] = created_at
+
+    ranked = sorted(
+        grouped.values(),
+        key=lambda item: (
+            -float(item["score"]),
+            item["duration_s"] if item["duration_s"] is not None else 10**9,
+            item["achieved_at"],
+        ),
+    )[:safe_limit]
+
+    leaderboard = [{"rank": idx + 1, **row} for idx, row in enumerate(ranked)]
+    return {
+        "post_id": pos_id,
+        "scope": "post",
+        "aggregate": agg,
+        "leaderboard": leaderboard,
+    }
