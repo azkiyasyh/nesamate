@@ -171,25 +171,28 @@ function _applyDynamicPipBottom() {
   pip.classList.toggle('has-challenge-card', hasChallengeCard && !hasJogging);
   pip.classList.toggle('has-nav-card', hasFreeNav && !hasJogging && !hasChallengeCard);
 
-  // ── Smart Left: geser PiP ke kanan agar tidak tumpang tindih dengan places-panel ──
+  // ── Smart Left: geser PiP ke kanan hanya jika places-panel tampil sebagai sidebar kiri (bukan bottom-sheet mobile) ──
   const placesPanel = document.getElementById('places-panel');
   const freeScreen  = document.getElementById('screen-free-mode');
   const isOnFreeMap = !!(freeScreen && freeScreen.classList.contains('is-active'));
   if (isOnFreeMap) {
-    if (placesPanel && !placesPanel.classList.contains('is-hidden')) {
-      // Panel terbuka: geser PiP ke kanan panel + gap
-      const panelRect = placesPanel.getBoundingClientRect();
-      const screenRect = (pip.offsetParent || pip.parentElement)?.getBoundingClientRect();
-      if (panelRect.width > 0 && screenRect) {
-        const newLeft = Math.round(panelRect.right - screenRect.left + 10);
-        pip.style.left = newLeft + 'px';
-        pip.style.right = '';
-      } else {
-        pip.style.left = '236px';
-        pip.style.right = '';
-      }
+    const screenRect = (pip.offsetParent || pip.parentElement)?.getBoundingClientRect();
+    const panelRect = placesPanel ? placesPanel.getBoundingClientRect() : null;
+    const isSidebarLayout = !!(
+      placesPanel &&
+      !placesPanel.classList.contains('is-hidden') &&
+      panelRect &&
+      screenRect &&
+      panelRect.width > 0 &&
+      panelRect.width < screenRect.width * 0.65
+    );
+    if (isSidebarLayout) {
+      // Panel terbuka di sisi kiri: geser PiP ke kanan panel + gap
+      const newLeft = Math.round(panelRect.right - screenRect.left + 10);
+      pip.style.left = newLeft + 'px';
+      pip.style.right = '';
     } else {
-      // Panel tertutup: posisi default kiri bawah
+      // Panel tertutup atau mode bottom-sheet mobile: posisi default kiri bawah
       pip.style.left = '14px';
       pip.style.right = '';
     }
@@ -199,18 +202,14 @@ function _applyDynamicPipBottom() {
     pip.style.right = '';
   }
 
-  // Ukur posisi aktual elemen penghalang di bagian bawah agar PiP TIDAK PERNAH menutupi informasi/button
+  // Ukur posisi aktual card navigasi di bagian bawah agar PiP tidak menutupi card peta,
+  // sedangkan drawer/bar besar (Kondisi Realtime, AI Guide, dll) tetap menutup PiP di belakangnya (via z-index)
   const parent = pip.offsetParent || pip.parentElement;
   if (!parent) return;
   const parentRect = parent.getBoundingClientRect();
   if (parentRect.height <= 0) return;
 
   const candidates = [];
-  const drawerAi = document.getElementById('drawer-ai-guide');
-  if (drawerAi && drawerAi.classList.contains('is-open')) candidates.push(drawerAi);
-
-  const drawerEnv = document.getElementById('drawer-free-env');
-  if (drawerEnv && drawerEnv.classList.contains('is-open')) candidates.push(drawerEnv);
 
   if (hasJogging) {
     const jogCard = jogScreen.querySelector('.jogging-audio-nav-card');
