@@ -421,11 +421,9 @@
 }
 
 /* ================================================================
-   PiP adjustments: posisi left diatur via JS (_applyDynamicPipBottom)
-   agar otomatis geser ketika panel sidebar terbuka/tutup.
-   CSS transition tetap aktif agar animasi perpindahan halus.
+   PiP adjustments: posisi left & z-index diatur via style.css + app.js
    ================================================================ */
-.free-mode-screen .nesa-pip-container {
+.nesa-pip-container {
   transition: left 0.35s cubic-bezier(0.25,1,0.5,1), bottom 0.35s cubic-bezier(0.2,0.9,0.3,1), opacity 0.32s ease, transform 0.32s ease;
 }
 
@@ -474,8 +472,8 @@
     bottom: 10px !important;
   }
 
-  /* PiP kembali ke kiri bawah di mobile */
-  .free-mode-screen .nesa-pip-container {
+  /* PiP tetap di kiri bawah di mobile (tertutup oleh panel/drawer jika terbuka) */
+  .nesa-pip-container {
     left: 14px !important;
   }
 }
@@ -487,12 +485,5 @@
   .places-panel {
     width: 240px;
     top: 76px;
-  }
-
-  .free-mode-screen .nesa-pip-container {
-    left: 256px;
-  }
-  .places-panel.is-hidden ~ .nesa-pip-container {
-    left: 20px;
   }
 }
