@@ -267,8 +267,8 @@ const NESA_DATA = {
       name: 'Pos 6: SmartPark Vision',
       title: 'Tantangan Deteksi Aktivitas YOLOv8 (SmartPark Vision)',
       desc: 'Kunjungi stan SmartPark Vision dan amati pemantauan kepadatan pengunjung serta klasifikasi aktivitas Hutan Kota Unesa secara real-time.',
-      lat: -7.3000963,
-      lng: 112.671238,
+      lat: -7.301283,
+      lng: 112.671900,
       badge: '📹 Pengawas SmartPark'
     }
   ],
@@ -383,6 +383,6 @@ const NESA_DATA = {
     { id: 'LOC027', name: 'Wildex', icon: '🦊', category: 'wisata', tag: '🦊 Projek TRM (Wildex)', lat: -7.300992, lng: 112.670338, desc: 'WILDEX (Wild Index): aplikasi pembelajaran interaktif berbasis Object Detection & Image Segmentation untuk eksplorasi sistem respiratori 8 satwa UNESA.' },
     { id: 'LOC028', name: 'BioSphere', icon: '🌡️', category: 'wisata', tag: '🌡️ Projek TRM (IoT)', lat: -7.300995, lng: 112.671087, desc: 'Sistem pemantauan lingkungan berbasis IoT untuk suhu, kelembapan, dan pH air kolam di Hutan UNESA guna deteksi dini kualitas air & risiko kebakaran.' },
     { id: 'LOC029', name: 'Animora', icon: '📱', category: 'wisata', tag: '📱 Projek TRM (AR 3D)', lat: -7.300395, lng: 112.670696, desc: 'Media pembelajaran interaktif berbasis Augmented Reality (AR) 3D hewan dengan kuis, poin pembuka koleksi, dan leaderboard.' },
-    { id: 'LOC030', name: 'SmartPark Vision: Real-Time Visitor & Activity Monitoring Hutan Kota Unesa', icon: '📹', category: 'wisata', tag: '📹 Projek TRM (YOLOv8)', lat: -7.3000963, lng: 112.671238, desc: 'Sistem pemantauan kepadatan pengunjung dan pola aktivitas (YOLOv8 + Flask) di Working Space, Gazebo, Kebun Binatang Mini, dan Taman Kebugaran dengan log otomatis ke Google Sheets.' }
+    { id: 'LOC030', name: 'SmartPark Vision: Real-Time Visitor & Activity Monitoring Hutan Kota Unesa', icon: '📹', category: 'wisata', tag: '📹 Projek TRM (YOLOv8)', lat: -7.301283, lng: 112.671900, desc: 'Sistem pemantauan kepadatan pengunjung dan pola aktivitas (YOLOv8 + Flask) di Working Space, Gazebo, Kebun Binatang Mini, dan Taman Kebugaran dengan log otomatis ke Google Sheets.' }
   ]
 };

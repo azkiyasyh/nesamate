@@ -296,7 +296,7 @@
     "category": "projek trm lain",
     "description": "Sistem pemantauan kepadatan pengunjung dan pola aktivitas di zona Working Space, Gazebo, Kebun Binatang Mini, dan Taman Kebugaran menggunakan model YOLOv8 pada server Flask untuk klasifikasi aktivitas Belajar/Duduk, Berjalan, Melihat Hewan, dan Berolahraga dengan logging otomatis ke Google Sheets.",
     "facilities": ["Stan Projek TRM", "Kamera YOLOv8"],
-    "lat": -7.3000963,
-    "lng": 112.671238
+    "lat": -7.301283,
+    "lng": 112.671900
   }
 ]

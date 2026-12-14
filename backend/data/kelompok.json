@@ -67,8 +67,8 @@
     "description": "Kunjungi stan SmartPark Vision dan amati pemantauan kepadatan pengunjung serta klasifikasi aktivitas Hutan Kota Unesa secara real-time.",
     "route_guide": "Arahkan langkahmu ke stan SmartPark Vision (LOC030) di sisi utara Hutan Kota Unesa. Lihat live feed deteksi aktivitas YOLOv8 bersama tim.",
     "short_hint": "Stan Projek TRM SmartPark Vision",
-    "lat": -7.3000963,
-    "lng": 112.671238,
+    "lat": -7.301283,
+    "lng": 112.671900,
     "badge": "📹 Pengawas SmartPark"
   }
 ]
