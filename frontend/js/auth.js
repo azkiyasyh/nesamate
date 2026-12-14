@@ -165,7 +165,13 @@ class NesaAuthManager {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ access_token: accessToken })
       });
-      const data = await res.json();
+      const rawText = await res.text();
+      let data = {};
+      try {
+        data = rawText ? JSON.parse(rawText) : {};
+      } catch (_) {
+        data = { detail: rawText ? rawText.slice(0, 180) : `HTTP ${res.status}` };
+      }
       if (!res.ok) {
         this.setStatus(data.detail || 'Gagal menyinkronkan akun Google.', 'error');
         return;

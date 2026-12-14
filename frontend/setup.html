@@ -1263,31 +1263,34 @@ CREATE OR REPLACE VIEW public.v_post_occupancy_realtime AS
 SELECT
   p.id AS post_id,
   p.name AS post_name,
-  COUNT(DISTINCT CASE
-    WHEN pe.created_at >= NOW() - INTERVAL '20 minutes'
-     AND pe.event_type IN ('started', 'heartbeat')
-     AND NOT EXISTS (
-       SELECT 1 FROM public.pos_events pe2
-       WHERE pe2.post_id = pe.post_id
-         AND pe2.visitor_id = pe.visitor_id
-         AND pe2.event_type = 'completed'
-         AND pe2.created_at >= pe.created_at
-     )
-    THEN pe.visitor_id
-  END)::integer AS playing_now,
-  COUNT(DISTINCT CASE
-    WHEN (c.created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
-    THEN c.visitor_id
-  END)::integer AS visits_today,
-  COUNT(DISTINCT CASE
-    WHEN pe.event_type = 'completed'
-     AND (pe.created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
-    THEN pe.visitor_id
-  END)::integer AS completed_today
+  COALESCE((
+    SELECT COUNT(DISTINCT pe.visitor_id)::integer
+    FROM public.pos_events pe
+    WHERE pe.post_id = p.id
+      AND pe.created_at >= NOW() - INTERVAL '20 minutes'
+      AND pe.event_type IN ('started', 'heartbeat')
+      AND NOT EXISTS (
+        SELECT 1 FROM public.pos_events pe2
+        WHERE pe2.post_id = pe.post_id
+          AND pe2.visitor_id = pe.visitor_id
+          AND pe2.event_type = 'completed'
+          AND pe2.created_at >= pe.created_at
+      )
+  ), 0) AS playing_now,
+  COALESCE((
+    SELECT COUNT(DISTINCT c.visitor_id)::integer
+    FROM public.checkins c
+    WHERE c.post_id = p.id
+      AND (c.created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+  ), 0) AS visits_today,
+  COALESCE((
+    SELECT COUNT(DISTINCT pe.visitor_id)::integer
+    FROM public.pos_events pe
+    WHERE pe.post_id = p.id
+      AND pe.event_type = 'completed'
+      AND (pe.created_at AT TIME ZONE 'Asia/Jakarta')::date = (NOW() AT TIME ZONE 'Asia/Jakarta')::date
+  ), 0) AS completed_today
 FROM public.posts p
-LEFT JOIN public.checkins c ON c.post_id = p.id
-LEFT JOIN public.pos_events pe ON pe.post_id = p.id
-GROUP BY p.id, p.name
 ORDER BY p.id ASC;
 
 CREATE OR REPLACE VIEW public.v_park_visitor_summary AS

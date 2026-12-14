@@ -172,54 +172,59 @@ def login_auth_account(req: AuthLoginRequest):
 def sync_oauth_account(req: AuthOAuthSyncRequest):
     """Sinkronkan akun Google OAuth dengan tabel visitors & cek apakah display_name sudah di-custom."""
     _require_supabase()
-    user = supabase_service.get_auth_user_by_access_token(req.access_token)
-    if not user or not user.get("id"):
-        raise HTTPException(status_code=401, detail="Sesi Google OAuth tidak valid atau kedaluwarsa.")
+    try:
+        user = supabase_service.get_auth_user_by_access_token(req.access_token)
+        if not user or not user.get("id"):
+            raise HTTPException(status_code=401, detail="Sesi Google OAuth tidak valid atau kedaluwarsa.")
 
-    clean_email = (user.get("email") or "").strip().lower()
-    meta = dict(user.get("user_metadata") or {})
-    raw_name = (meta.get("nickname") or meta.get("full_name") or meta.get("name") or clean_email.split("@")[0] or "Teman").strip()
-    suggested_nick = raw_name.split()[0][:25] if not meta.get("nickname") and " " in raw_name else raw_name[:25]
-    if not suggested_nick:
-        suggested_nick = "Teman"
+        clean_email = (user.get("email") or "").strip().lower()
+        meta = dict(user.get("user_metadata") or {})
+        raw_name = (meta.get("nickname") or meta.get("full_name") or meta.get("name") or clean_email.split("@")[0] or "Teman").strip()
+        suggested_nick = raw_name.split()[0][:25] if not meta.get("nickname") and " " in raw_name else raw_name[:25]
+        if not suggested_nick:
+            suggested_nick = "Teman"
 
-    visitor_id: Optional[int] = None
-    raw_vid = meta.get("visitor_id")
-    if raw_vid is not None:
-        try:
-            existing_visitor = supabase_service.get_visitor(int(raw_vid))
-            if existing_visitor:
-                visitor_id = int(existing_visitor["id"])
-        except Exception:
-            visitor_id = None
+        visitor_id: Optional[int] = None
+        raw_vid = meta.get("visitor_id")
+        if raw_vid is not None:
+            try:
+                existing_visitor = supabase_service.get_visitor(int(raw_vid))
+                if existing_visitor:
+                    visitor_id = int(existing_visitor["id"])
+            except Exception:
+                visitor_id = None
 
-    meta_changed = False
-    if visitor_id is None:
-        visitor = supabase_service.create_visitor(suggested_nick)
-        visitor_id = int(visitor["id"])
-        meta["visitor_id"] = visitor_id
-        meta_changed = True
+        meta_changed = False
+        if visitor_id is None:
+            visitor = supabase_service.create_visitor(suggested_nick)
+            visitor_id = int(visitor["id"])
+            meta["visitor_id"] = visitor_id
+            meta_changed = True
 
-    if not meta.get("nickname"):
-        meta["nickname"] = suggested_nick
-        meta_changed = True
+        if not meta.get("nickname"):
+            meta["nickname"] = suggested_nick
+            meta_changed = True
 
-    if meta_changed:
-        try:
-            supabase_service.update_auth_user_metadata(str(user["id"]), meta)
-        except Exception as err:
-            print(f"[Auth OAuth] Gagal memperbarui user_metadata: {err}", flush=True)
+        if meta_changed:
+            try:
+                supabase_service.update_auth_user_metadata(str(user["id"]), meta)
+            except Exception as err:
+                print(f"[Auth OAuth] Gagal memperbarui user_metadata: {err}", flush=True)
 
-    needs_nickname = not bool(meta.get("nickname_customized"))
-    return {
-        "success": True,
-        "user_id": user.get("id"),
-        "email": clean_email,
-        "nickname": str(meta.get("nickname") or suggested_nick)[:25],
-        "visitor_id": visitor_id,
-        "needs_nickname": needs_nickname,
-        "access_token": req.access_token,
-    }
+        needs_nickname = not bool(meta.get("nickname_customized"))
+        return {
+            "success": True,
+            "user_id": user.get("id"),
+            "email": clean_email,
+            "nickname": str(meta.get("nickname") or suggested_nick)[:25],
+            "visitor_id": visitor_id,
+            "needs_nickname": needs_nickname,
+            "access_token": req.access_token,
+        }
+    except HTTPException:
+        raise
+    except Exception as err:
+        raise HTTPException(status_code=500, detail=f"Gagal sinkronisasi akun Google: {err}") from err
 
 
 @router.post("/auth/nickname")
